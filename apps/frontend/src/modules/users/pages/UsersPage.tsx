@@ -1,32 +1,36 @@
-import { useState } from 'react';
-import { 
-  Table, 
-  Card, 
-  Typography, 
-  Button, 
-  Space, 
-  Tag, 
-  Modal, 
-  Form, 
-  Input, 
-  Select, 
-  message, 
+import { useState, useEffect } from 'react';
+import {
+  Table,
+  Card,
+  Typography,
+  Button,
+  Space,
+  Tag,
+  Modal,
+  Form,
+  Input,
+  Select,
+  message,
   Popconfirm,
   Tooltip,
-  Avatar
+  Avatar,
+  Switch
 } from 'antd';
-import { 
-  PlusOutlined, 
-  EditOutlined, 
-  DeleteOutlined, 
-  UserOutlined, 
+import {
+  PlusOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  UserOutlined,
   MailOutlined,
   SafetyCertificateOutlined,
   StopOutlined,
-  CheckCircleOutlined
+  CheckCircleOutlined,
+  SearchOutlined,
+  UnlockOutlined
 } from '@ant-design/icons';
 
 import { User } from '../../../types';
+import { userService } from '../services/userService';
 
 
 const { Title, Text } = Typography;
@@ -34,14 +38,35 @@ export const UsersPage = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [users, setUsers] = useState<User[]>([]);
   const [form] = Form.useForm();
 
-  // Mock data for initial view
-  const [users, setUsers] = useState<User[]>([
-    { id: 1, full_name: 'Administrador Principal', email: 'admin@curvystyle.com', role: 'admin', is_active: true, created_at: '2024-01-01' },
-    { id: 2, full_name: 'Ana García', email: 'ana.vendedora@curvystyle.com', role: 'seller', is_active: true, created_at: '2024-03-10' },
-    { id: 3, full_name: 'Carlos Ruiz', email: 'carlos.r@curvystyle.com', role: 'seller', is_active: false, created_at: '2024-02-15' },
-  ]);
+  const handleGeneratePassword = async () => {
+    try {
+      const pwd = await userService.generatePassword();
+      form.setFieldsValue({ password: pwd });
+      message.info('Contraseña autogenerada');
+    } catch (e) {
+      message.error('Error al generar contraseña');
+    }
+  };
+
+  const fetchUsers = async () => {
+    setLoading(true);
+    try {
+      const data = await userService.getUsers();
+      setUsers(data);
+    } catch (error) {
+      message.error('Error al cargar usuarios');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
 
   const handleOpenModal = (user?: User) => {
     if (user) {
@@ -54,45 +79,55 @@ export const UsersPage = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = () => {
-    form.validateFields().then(values => {
+  const handleSubmit = async (values: any) => {
+    setLoading(true);
+    try {
       if (editingUser) {
-        setUsers(users.map(u => u.id === editingUser.id ? { ...u, ...values } : u));
-        message.success('Usuario actualizado correctamente');
+        await userService.updateUser(editingUser.id, values);
+        message.success('Usuario actualizado');
       } else {
-        const newUser: User = {
-          id: users.length + 1,
-          ...values,
-          is_active: true,
-          created_at: new Date().toISOString().split('T')[0]
-        };
-        setUsers([...users, newUser]);
-        message.success('Nuevo empleado registrado');
+        await userService.createUser(values);
+        message.success('Usuario creado');
       }
       setIsModalOpen(false);
-    });
+      fetchUsers();
+    } catch (error) {
+      message.error('Error al guardar usuario');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDelete = (id: number) => {
-    setUsers(users.map(u => u.id === id ? { ...u, is_active: false } : u));
-    message.warning('Usuario desactivado (Eliminación lógica)');
+  const handleDelete = async (id: number) => {
+    try {
+      await userService.deleteUser(id);
+      message.success('Empleado eliminado de la lista');
+      fetchUsers();
+    } catch (error) {
+      message.error('Error al eliminar usuario');
+    }
   };
 
-  const handleReactivate = (id: number) => {
-    setUsers(users.map(u => u.id === id ? { ...u, is_active: true } : u));
-    message.success('Usuario reactivado');
+  const handleReactivate = async (id: number) => {
+    try {
+      await userService.updateUser(id, { enable: true });
+      message.success('Usuario reactivado');
+      fetchUsers();
+    } catch (error) {
+      message.error('Error al reactivar usuario');
+    }
   };
 
   const columns = [
     {
       title: 'Empleado',
-      dataIndex: 'full_name',
-      key: 'full_name',
+      dataIndex: 'fullName',
+      key: 'fullName',
       render: (text: string, record: User) => (
         <Space size="middle">
-          <Avatar 
-            style={{ backgroundColor: record.role === 'admin' ? '#6C4947' : '#D9C5BD' }} 
-            icon={<UserOutlined />} 
+          <Avatar
+            style={{ backgroundColor: record.role === 'admin' ? '#6C4947' : '#D9C5BD' }}
+            icon={<UserOutlined />}
           />
           <div>
             <Text strong>{text}</Text>
@@ -114,33 +149,34 @@ export const UsersPage = () => {
     },
     {
       title: 'Estado',
-      dataIndex: 'is_active',
-      key: 'is_active',
-      render: (active: boolean) => (
-        <Tag 
-          icon={active ? <CheckCircleOutlined /> : <StopOutlined />} 
-          color={active ? 'success' : 'error'}
+      dataIndex: 'enable',
+      key: 'enable',
+      render: (enable: boolean) => (
+        <Tag
+          icon={enable ? <CheckCircleOutlined /> : <StopOutlined />}
+          color={enable ? 'success' : 'error'}
           style={{ borderRadius: '6px' }}
         >
-          {active ? 'ACTIVO' : 'INACTIVO'}
+          {enable ? 'ACTIVO' : 'INACTIVO'}
         </Tag>
       )
     },
     {
       title: 'Fecha Ingreso',
-      dataIndex: 'created_at',
-      key: 'created_at',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      render: (date: string) => date ? new Date(date).toLocaleDateString() : '-'
     },
     {
       title: 'Acciones',
       key: 'action',
       render: (_: any, record: User) => (
         <Space size="small">
-          <Tooltip title="Editar Info">
+          <Tooltip >
             <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenModal(record)} />
           </Tooltip>
-          
-          {record.is_active ? (
+
+          {record.enable ? (
             <Popconfirm
               title="¿Desactivar empleado?"
               description="El usuario no podrá acceder al sistema."
@@ -149,7 +185,7 @@ export const UsersPage = () => {
               cancelText="No"
               okButtonProps={{ danger: true }}
             >
-              <Tooltip title="Eliminación Lógica">
+              <Tooltip >
                 <Button type="text" danger icon={<DeleteOutlined />} />
               </Tooltip>
             </Popconfirm>
@@ -165,60 +201,80 @@ export const UsersPage = () => {
 
   return (
     <div className="users-container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-        <div>
-          <Title level={2} style={{ margin: 0, fontWeight: 700 }}>Gestión de Empleados</Title>
-          <Text type="secondary">Administra los accesos y roles de tu equipo de trabajo.</Text>
+      <Card variant="borderless" className="glass-card table-card" style={{ borderRadius: '20px' }}>
+        <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Title level={4} style={{ margin: 0, fontWeight: 800, color: '#6C4947' }}>
+            Lista de Personal
+          </Title>
+          <div style={{ display: 'flex', gap: '12px' }}>
+            <Input
+              placeholder="Buscar por nombre o correo..."
+              prefix={<SearchOutlined />}
+              style={{ width: '250px', borderRadius: '10px' }}
+            />
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => { setEditingUser(null); form.resetFields(); setIsModalOpen(true); }}
+              style={{ borderRadius: '10px', height: '40px' }}
+            >
+              Nuevo Empleado
+            </Button>
+          </div>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
-          Nuevo Empleado
-        </Button>
-      </div>
 
-      <Card className="glass-card" bordered={false}>
-        <Table 
-          columns={columns} 
-          dataSource={users} 
+        <Table
+          columns={columns}
+          dataSource={users}
+          loading={loading}
           rowKey="id"
-          pagination={{ pageSize: 8 }}
+          pagination={{ pageSize: 8, placement: 'bottomCenter' }}
+          className="custom-table"
         />
       </Card>
 
       <Modal
-        title={editingUser ? "Editar Empleado" : "Registrar Nuevo Empleado"}
+        title={editingUser ? "Editar Empleado" : "Registrar Empleado"}
         open={isModalOpen}
         onCancel={() => setIsModalOpen(false)}
+        onOk={() => form.submit()}
+        okText={editingUser ? "Guardar Cambios" : "Crear Usuario"}
+        cancelText="Cancelar"
         footer={null}
-        width={500}
+        centered
+        className="glass-card"
+        styles={{ content: { borderRadius: '24px', padding: '32px' } }}
+        width={450}
       >
-        <Form 
-          form={form} 
-          layout="vertical" 
-          onFinish={handleSave}
-          initialValues={{ role: 'seller' }}
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+          initialValues={{ role: 'seller', enable: true }}
+          style={{ marginTop: '20px' }}
         >
-          <Form.Item 
-            label="Nombre Completo" 
-            name="full_name" 
-            rules={[{ required: true, message: 'Ingresa el nombre del empleado' }]}
+          <Form.Item
+            label="Nombre Completo"
+            name="fullName"
+            rules={[{ required: true, message: 'Ingresa el nombre completo' }]}
           >
-            <Input prefix={<UserOutlined />} placeholder="Ej. Maria Delgado" />
+            <Input prefix={<UserOutlined />} placeholder="Ej. Juan Pérez" />
           </Form.Item>
 
-          <Form.Item 
-            label="Correo Electrónico" 
-            name="email" 
+          <Form.Item
+            label="Correo Electrónico"
+            name="email"
             rules={[
               { required: true, message: 'Ingresa un correo' },
-              { type: 'email', message: 'Formato de correo inválido' }
+              { type: 'email', message: 'Ingresa un correo válido' }
             ]}
           >
-            <Input prefix={<MailOutlined />} placeholder="empleado@curvystyle.com" />
+            <Input prefix={<MailOutlined />} placeholder="user@curvystyle.com" />
           </Form.Item>
 
-          <Form.Item 
-            label="Rol de Usuario" 
-            name="role" 
+          <Form.Item
+            label="Rol de Usuario"
+            name="role"
             rules={[{ required: true }]}
           >
             <Select>
@@ -227,13 +283,30 @@ export const UsersPage = () => {
             </Select>
           </Form.Item>
 
+          <Form.Item
+            label="Acceso al Sistema"
+            name="enable"
+            valuePropName="checked"
+          >
+            <Switch checkedChildren="ACTIVO" unCheckedChildren="INACTIVO" />
+          </Form.Item>
+
           {!editingUser && (
-            <Form.Item 
-              label="Contraseña Temporal" 
-              name="password" 
-              rules={[{ required: true, message: 'Define una contraseña inicial' }]}
+            <Form.Item
+              label="Contraseña Temporal"
+              name="password"
+              rules={[{ required: true, message: 'Asigna una contraseña inicial' }]}
             >
-              <Input.Password prefix={<SafetyCertificateOutlined />} placeholder="••••••••" />
+              <Space.Compact style={{ width: '100%' }}>
+                <Input.Password
+                  prefix={<UnlockOutlined />}
+                  placeholder="Mínimo 6 caracteres"
+                  style={{ flex: 1 }}
+                />
+                <Button onClick={handleGeneratePassword}>
+                  Generar
+                </Button>
+              </Space.Compact>
             </Form.Item>
           )}
 

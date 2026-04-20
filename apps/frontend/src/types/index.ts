@@ -18,11 +18,11 @@ export interface ProductVariant {
 
 export interface User {
   id: number;
-  full_name: string;
+  fullName: string;
   email: string;
   role: 'admin' | 'seller';
-  is_active: boolean;
-  created_at: string;
+  enable: boolean;
+  createdAt: string;
 }
 
 export interface Sale {

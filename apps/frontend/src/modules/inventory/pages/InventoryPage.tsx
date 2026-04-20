@@ -138,14 +138,14 @@ export const InventoryPage = () => {
         title={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '18px', fontWeight: 700, color: '#6C4947' }}>{product.name}</span>
-            <Tag color="#6C4947" bordered={false} style={{ margin: 0, borderRadius: '4px' }}>
+            <Tag color="#6C4947" variant="borderless" style={{ margin: 0, borderRadius: '4px' }}>
               {product.originName || 'Local'}
             </Tag>
           </div>
         }
         description={
           <div style={{ marginTop: '12px' }}>
-            <Space direction="vertical" size={2} style={{ width: '100%' }}>
+            <Space orientation="vertical" size={2} style={{ width: '100%' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Text type="secondary"><TagOutlined /> {product.category || 'Sin categoría'}</Text>
                 <Badge count={`${product.totalStock} uds`} style={{ backgroundColor: product.totalStock < 5 ? '#f5222d' : '#52c41a' }} />
@@ -238,7 +238,7 @@ export const InventoryPage = () => {
             </Col>
           </Row>
 
-          <Divider orientation="left"><AppstoreOutlined /> Variantes y Tallas</Divider>
+          <Divider titlePlacement="left"><AppstoreOutlined /> Variantes y Tallas</Divider>
 
           <Form.List name="variants" initialValue={[{ size: 'M', price: 0, stock: 0, barcode: '' }]}>
             {(fields, { add, remove }) => (

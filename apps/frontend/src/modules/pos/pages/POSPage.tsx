@@ -100,7 +100,7 @@ export const POSPage = () => {
                     <Card.Meta 
                       title={product.name} 
                       description={
-                        <Space direction="vertical" size={0}>
+                        <Space orientation="vertical" size={0}>
                           <Text type="secondary">Talla: {product.size}</Text>
                           <Text strong style={{ fontSize: '16px', color: '#6C4947' }}>S/ {product.price.toFixed(2)}</Text>
                         </Space>
@@ -118,7 +118,7 @@ export const POSPage = () => {
           <Card 
             className="glass-card" 
             style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
-            bodyStyle={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '24px' }}
+            styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column', padding: '24px' } }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <Title level={4} style={{ margin: 0 }}>Carrito de Venta</Title>
@@ -148,7 +148,7 @@ export const POSPage = () => {
                     <List.Item.Meta
                       title={<Text strong>{item.name}</Text>}
                       description={
-                        <Space direction="vertical" size={0}>
+                        <Space orientation="vertical" size={0}>
                           <Text type="secondary" style={{ fontSize: '12px' }}>Talla {item.size} • S/ {item.price.toFixed(2)}</Text>
                           <Space style={{ marginTop: '8px' }}>
                             <Button size="small" icon={<MinusOutlined />} onClick={() => updateQuantity(item.id, -1)} />
