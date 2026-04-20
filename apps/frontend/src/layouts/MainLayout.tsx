@@ -1,4 +1,5 @@
-import { Layout, Menu, Typography, Avatar, Space, Button, Badge, Breadcrumb, Divider } from 'antd';
+import React from 'react';
+import { Layout, Menu, Typography, Avatar, Space, Button, Badge, Breadcrumb, Divider, Tooltip } from 'antd';
 import { 
   ShoppingOutlined, 
   InboxOutlined, 
@@ -11,6 +12,8 @@ import {
   HomeOutlined
 } from '@ant-design/icons';
 import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { ProfileDrawer } from '../modules/users/components/ProfileDrawer';
 
 const { Header, Content, Sider } = Layout;
 const { Title, Text } = Typography;
@@ -21,9 +24,11 @@ interface MainLayoutProps {
 
 
 export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
+  const { user, logout } = useAuth();
   const location = useLocation();
+  const [isProfileOpen, setIsProfileOpen] = React.useState(false);
 
-  const menuItems: any[] = [
+  const allMenuItems: any[] = [
     {
       key: '/',
       icon: <DashboardOutlined />,
@@ -59,8 +64,16 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       icon: <UserOutlined />,
       label: <Link to="/users">Usuarios</Link>,
       breadcrumbName: 'Gestión de Personal',
+      adminOnly: true,
     },
   ];
+
+  const menuItems = allMenuItems
+    .filter(item => {
+      if (item.adminOnly && user?.role !== 'admin') return false;
+      return true;
+    })
+    .map(({ adminOnly, breadcrumbName, ...item }) => item);
 
 
   // Logic for Breadcrumbs
@@ -125,40 +138,98 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           style={{ borderRight: 0, padding: '0 12px' }}
         />
 
-        <div style={{ position: 'absolute', bottom: 24, width: '100%', padding: '0 24px' }}>
-          <Button 
-            block 
-            danger 
-            type="text" 
-            icon={<LogoutOutlined />} 
-            style={{ borderRadius: '10px', height: '44px' }}
-          >
-            Cerrar Sesión
-          </Button>
-        </div>
+        {/* El botón de cerrar sesión se movió al Header */}
       </Sider>
 
-      <Layout style={{ marginLeft: 260 }}>
-        <Header className="glass-header" style={{ padding: '0 40px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Space direction="vertical" size={0}>
-            <Breadcrumb items={breadcrumbItems} style={{ fontSize: '12px', marginBottom: '4px' }} />
-            <Title level={4} style={{ margin: 0, fontWeight: 700 }}>
-              {currentItem?.label?.props?.children || 'Dashboard'}
+      <Layout style={{ marginLeft: 260, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+        <Header 
+          className="glass-header" 
+          style={{ 
+            padding: '0 40px', 
+            height: '80px', 
+            lineHeight: '80px', 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between',
+            background: 'rgba(255, 255, 255, 0.7)',
+            backdropFilter: 'blur(10px)',
+            borderBottom: '1px solid rgba(108, 73, 71, 0.08)',
+            position: 'sticky',
+            top: 0,
+            zIndex: 1000,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', lineHeight: '1.2' }}>
+            <Breadcrumb items={breadcrumbItems} style={{ fontSize: '11px', marginBottom: '4px', opacity: 0.6 }} />
+            <Title level={4} style={{ margin: 0, fontWeight: 800, color: '#6C4947', fontSize: '20px' }}>
+              {currentItem?.breadcrumbName || 'Dashboard'}
             </Title>
-          </Space>
+          </div>
           
-          <Space size="large">
-            <Badge dot color="#6C4947">
-              <Button type="text" icon={<BellOutlined style={{ fontSize: '20px' }} />} />
+          {/* Right Side: Actions & Profile */}
+          <Space size={24} style={{ height: '100%', alignItems: 'center' }}>
+            <Badge dot color="#6C4947" offset={[-2, 6]}>
+              <Button 
+                type="text" 
+                icon={<BellOutlined style={{ fontSize: '20px', color: 'rgba(108, 73, 71, 0.7)' }} />} 
+                style={{ width: '40px', height: '40px', borderRadius: '12px' }}
+                className="hover-effect"
+              />
             </Badge>
-            <Divider type="vertical" />
-            <Space style={{ cursor: 'pointer', padding: '4px 12px', borderRadius: '12px', background: 'rgba(108, 73, 71, 0.03)' }} className="hover-effect">
-              <div style={{ textAlign: 'right' }}>
-                <Text strong style={{ display: 'block', lineHeight: 1.2, fontSize: '14px' }}>Administrador</Text>
-                <Text type="secondary" style={{ fontSize: '11px' }}>Admin Role</Text>
+            
+            <Divider orientation="vertical" style={{ height: '32px', borderColor: 'rgba(108, 73, 71, 0.1)' }} />
+            
+            <div 
+              style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '12px',
+                padding: '6px 16px',
+                background: 'rgba(108, 73, 71, 0.04)',
+                borderRadius: '16px',
+                border: '1px solid rgba(108, 73, 71, 0.05)',
+                transition: 'all 0.3s ease',
+                cursor: 'pointer'
+              }} 
+              className="hover-effect"
+              onClick={() => setIsProfileOpen(true)}
+            >
+              <div style={{ textAlign: 'right', lineHeight: '1.2' }}>
+                <Text strong style={{ display: 'block', fontSize: '14px', color: '#6C4947' }}>
+                  {user?.fullName || 'Usuario'}
+                </Text>
+                <Text type="secondary" style={{ fontSize: '11px', fontWeight: 500, opacity: 0.7 }}>
+                  {user?.role === 'admin' ? 'ADMINISTRADOR' : 'VENDEDOR'}
+                </Text>
               </div>
-              <Avatar size="large" icon={<UserOutlined />} style={{ backgroundColor: '#6C4947' }} />
-            </Space>
+              <Avatar 
+                size={40} 
+                icon={<UserOutlined />} 
+                style={{ 
+                  backgroundColor: '#6C4947',
+                  boxShadow: '0 4px 8px rgba(108, 73, 71, 0.15)'
+                }} 
+              />
+            </div>
+
+            <Tooltip title="Cerrar Sesión">
+              <Button 
+                type="text" 
+                danger 
+                icon={<LogoutOutlined style={{ fontSize: '18px' }} />} 
+                onClick={logout}
+                style={{ 
+                  width: '40px', 
+                  height: '40px', 
+                  borderRadius: '12px',
+                  background: 'rgba(255, 77, 79, 0.05)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }} 
+                className="hover-effect"
+              />
+            </Tooltip>
           </Space>
         </Header>
 
@@ -166,6 +237,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           {children}
         </Content>
       </Layout>
+
+      <ProfileDrawer 
+        open={isProfileOpen} 
+        onClose={() => setIsProfileOpen(false)} 
+      />
     </Layout>
   );
 };

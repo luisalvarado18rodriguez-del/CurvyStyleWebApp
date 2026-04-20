@@ -32,6 +32,7 @@ body {
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--glass-border) !important;
   box-shadow: 0 8px 32px 0 rgba(108, 73, 71, 0.08) !important;
+  border-radius: 20px;
 }
 
 .glass-header {
