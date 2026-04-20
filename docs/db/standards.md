@@ -1,21 +1,25 @@
-# Estándares de Arquitectura de Base de Datos - Curvystyle
+# Estándares de Arquitectura de Base de Datos - Curvystyle POS
 
-Este documento define las reglas de oro para el desarrollo de la capa de datos y la integración con el backend.
+Este documento define las reglas de oro para el desarrollo de la capa de datos de CurvyStyle, reflejando el diseño simplificado pero modular del sistema.
 
 ## 1. Estructura de la Base de Datos
-- **Multi-Esquema**: La BD se organiza en esquemas lógicos.
-    - `core`: Capa de identidad, usuarios y roles.
-    - `inventory`: Gestión de productos, variantes y stock.
-    - `sales`: Punto de venta (POS) y transacciones.
-    - `finance`: Cajas, sesiones y reportes financieros.
-- **Organización de Archivos**: Cada esquema tiene su propia carpeta en `docs/db/`.
-    - `tables.sql`: Definición de tablas, llaves foráneas y tipos básicos.
-    - `indexes.sql`: Índices de rendimiento.
-    - `enums.sql`: Tipos enumerados.
-    - Archivos individuales por cada operación lógica (consultas/transacciones).
 
-## 2. Estándar de Funciones (Backend-DB)
-Todas las operaciones de negocio deben implementarse como funciones de PostgreSQL siguiendo este contrato:
+### Arquitectura Unificada
+- **Archivo Maestro**: Toda la definición de tablas, tipos e índices se centraliza en `docs/db/schema.sql`.
+- **Multi-Esquema**: Aunque el archivo es único, la BD se organiza en 4 esquemas lógicos para escalabilidad:
+    - `core`: Identidad, usuarios (`admin` y `seller`) y accesos.
+    - `inventory`: Gestión de productos (Matrix-based), categorías y procedencia (AliExpress, Temu, etc.).
+    - `sales`: Punto de venta (POS), transacciones y métodos de pago (Efectivo, Yape, Niubiz).
+    - `finance`: Gestión de cajas (Shift management) y Arqueo (Reconciliación diaria).
+
+### Reglas de Diseño
+- **Restricción de Roles**: Solo existen dos roles estáticos: `admin` y `seller`. Las validaciones de permisos se manejan a nivel de aplicación (Backend).
+- **Flexibilidad de Datos**: Se han minimizado los campos `UNIQUE` en tablas de negocio (SKU, Barcode, Nombres) para evitar bloqueos por errores de digitación; la integridad se valida preferentemente en el Backend/Frontend.
+- **Sin Gestión de Clientes**: El sistema está diseñado para ventas directas rápidas sin requerir una tabla de clientes compleja.
+
+## 2. Estándar de Operaciones (Backend-DB)
+
+Todas las operaciones de negocio complejas deben implementarse como funciones de PostgreSQL para mantener el Backend como un simple despachador.
 
 ### Firma de la Función
 ```sql
@@ -27,25 +31,25 @@ DECLARE
     result json;
 BEGIN
     -- Lógica aquí (extrayendo de req->>'propiedad')
-    RETURN result;
+    RETURN COALESCE(result, '{}'::json);
 END
 $function$;
 ```
 
 ### Reglas de la Firma
 - **Parámetro Único**: Siempre recibe un solo parámetro llamado `req` de tipo `json`.
-- **Retorno JSON**: Siempre retorna un tipo `json` (un objeto o un array empaquetado con `json_agg`).
-- **Delimitador**: Usar `$function$` para el cuerpo de la función.
-- **Manejo de Nulos**: Usar `COALESCE(result, '[]'::json)` para asegurar que siempre retorne un JSON válido.
+- **Retorno JSON**: Siempre retorna un tipo `json`.
+- **Manejo de Nulos**: Usar `COALESCE` para asegurar que siempre retorne un JSON válido (aunque sea un objeto vacío `{}`).
 
-## 3. Integración con el Backend (TypeScript)
-El backend actúa únicamente como un despachador. No debe contener lógica de negocio compleja ni consultas SQL multi-línea.
+## 3. Matriz de Inventario (CurvyMatrix)
+El sistema debe soportar la matriz de productos (Talla/Color).
+- Un producto base (`inventory.products`) puede tener múltiples variantes (`inventory.product_variants`).
+- Todo ajuste de stock debe quedar registrado en `inventory.inventory_adjustments` con el `user_id` responsable.
 
-### Ejemplo de Llamada
-```typescript
-const [res] = await sql`SELECT schema.funcion_nombre(${JSON.stringify(data)}::json) as result`;
-return res.result;
-```
+## 4. Control Financiero (Arqueo)
+- Cada venta debe estar vinculada a una sesión de caja abierta (`finance.cash_sessions`).
+- Al cierre del día, es obligatorio generar una reconciliación (`finance.reconciliations`) comparando el saldo del sistema vs. el saldo físico.
 
-## 4. Pruebas Manuales
-Los archivos `.sql` deben ser autocontenidos y "copy-pasteables" en cualquier cliente SQL (DBeaver, pgAdmin) para facilitar el debug y la aplicación manual de cambios.
+## 5. Mantenimiento y Despliegue
+- El archivo `schema.sql` debe ser autocontenido.
+- Siempre debe incluir `SET search_path TO public, core, inventory, sales, finance;` al inicio para evitar errores de contexto de esquema.
