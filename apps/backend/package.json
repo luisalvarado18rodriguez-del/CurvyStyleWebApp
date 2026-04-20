@@ -6,7 +6,9 @@
     "build": "bun build ./src/index.ts --outdir ./dist"
   },
   "dependencies": {
-    "elysia": "latest"
+    "@elysiajs/cors": "^1.4.1",
+    "elysia": "latest",
+    "postgres": "^3.4.9"
   },
   "devDependencies": {
     "bun-types": "latest"
