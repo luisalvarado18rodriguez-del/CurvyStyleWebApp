@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:3000/users';
+const API_URL = '/api/users';
 
 const getHeaders = () => {
     const token = localStorage.getItem('curvystyle_token');
@@ -53,7 +53,7 @@ export const userService = {
     },
 
     generatePassword: async () => {
-        const response = await fetch('http://localhost:3000/auth/generate-password');
+        const response = await fetch('/api/auth/generate-password');
         if (!response.ok) throw new Error('Error generating password');
         const data = await response.json();
         return data.password;

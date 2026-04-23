@@ -76,7 +76,9 @@ export const authController = new Elysia({ prefix: '/auth' })
     })
 
     .get('/generate-password', () => {
-        return { password: generarContrasenaFacilDeDecir(10) };
+        const password = generarContrasenaFacilDeDecir(10);
+        console.log('Generated temporary password');
+        return { password };
     })
     
     .post('/register', async ({ body, set }) => {

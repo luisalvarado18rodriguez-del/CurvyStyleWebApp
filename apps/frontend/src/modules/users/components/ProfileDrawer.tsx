@@ -9,7 +9,7 @@ import {
   Button, 
   Space, 
   Tag, 
-  message 
+  App 
 } from 'antd';
 import { 
   UserOutlined, 
@@ -31,6 +31,7 @@ interface ProfileDrawerProps {
 export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ open, onClose }) => {
   const { user } = useAuth();
   const [form] = Form.useForm();
+  const { message } = App.useApp();
 
   const handleUpdatePassword = async (values: any) => {
     if (!user) return;
@@ -48,7 +49,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ open, onClose }) =
     try {
       const pwd = await userService.generatePassword();
       form.setFieldsValue({ password: pwd });
-      message.info('Contraseña autogenerada');
+      message.success('Contraseña autogenerada');
     } catch (e) {
       message.error('Error al generar contraseña');
     }
@@ -103,15 +104,22 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ open, onClose }) =
       >
         <Form.Item
           label="Nueva Contraseña"
-          name="password"
-          rules={[{ required: true, message: 'Ingresa la nueva contraseña' }]}
+          required
         >
           <Space.Compact style={{ width: '100%' }}>
-            <Input.Password 
-              prefix={<UnlockOutlined />} 
-              placeholder="••••••••"
-              style={{ flex: 1 }}
-            />
+            <Form.Item
+              name="password"
+              noStyle
+              rules={[{ required: true, message: 'Ingresa la nueva contraseña' }]}
+            >
+              <Input.Password 
+                prefix={<UnlockOutlined />} 
+                placeholder="••••••••"
+                style={{ flex: 1 }}
+                maxLength={50}
+                showCount
+              />
+            </Form.Item>
             <Button onClick={handleGeneratePassword}>
               Generar
             </Button>

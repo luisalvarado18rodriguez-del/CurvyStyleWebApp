@@ -25,7 +25,8 @@ export const userController = new Elysia({ prefix: '/users' })
             email: t.String(),
             password: t.String(),
             fullName: t.String(),
-            role: t.Optional(t.String())
+            role: t.Optional(t.String()),
+            enable: t.Optional(t.Boolean())
         })
     })
     

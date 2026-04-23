@@ -53,3 +53,18 @@ El sistema debe soportar la matriz de productos (Talla/Color).
 ## 5. Mantenimiento y Despliegue
 - El archivo `schema.sql` debe ser autocontenido.
 - Siempre debe incluir `SET search_path TO public, core, inventory, sales, finance;` al inicio para evitar errores de contexto de esquema.
+
+## 6. Estándares de Validación y Límites
+Para mantener el rendimiento y evitar la saturación de datos, se deben aplicar límites estrictos de caracteres en la capa de interfaz y persistencia.
+
+### Límites de Campos de Identidad (core)
+- **Nombre Completo**: Máximo 100 caracteres.
+- **Correo Electrónico**: Máximo 100 caracteres.
+- **Contraseña**: Máximo 50 caracteres (para entrada de usuario/contraseñas temporales).
+
+### Reglas de Interfaz (Frontend)
+- Todo campo con límite debe implementar la propiedad `showCount` de Ant Design para dar feedback visual al usuario.
+- El Frontend debe usar el proxy `/api` para todas las comunicaciones con el backend, evitando URLs hardcodeadas.
+
+### Gestión de Errores (Backend)
+- Las operaciones con la base de datos deben capturarse con bloques try/catch que extraigan los detalles extendidos de Postgres (`message`, `detail`, `hint`) para agilizar la resolución de conflictos técnicos.

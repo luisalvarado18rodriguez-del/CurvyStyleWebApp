@@ -10,11 +10,11 @@ import {
   Form,
   Input,
   Select,
-  message,
   Popconfirm,
   Tooltip,
   Avatar,
-  Switch
+  Switch,
+  App
 } from 'antd';
 import {
   PlusOutlined,
@@ -41,12 +41,13 @@ export const UsersPage = () => {
   const [loading, setLoading] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [form] = Form.useForm();
+  const { message } = App.useApp();
 
   const handleGeneratePassword = async () => {
     try {
       const pwd = await userService.generatePassword();
       form.setFieldsValue({ password: pwd });
-      message.info('Contraseña autogenerada');
+      message.success('Contraseña autogenerada');
     } catch (e) {
       message.error('Error al generar contraseña');
     }
@@ -258,7 +259,7 @@ export const UsersPage = () => {
             name="fullName"
             rules={[{ required: true, message: 'Ingresa el nombre completo' }]}
           >
-            <Input prefix={<UserOutlined />} placeholder="Ej. Juan Pérez" />
+            <Input prefix={<UserOutlined />} placeholder="Ej. Juan Pérez" maxLength={100} showCount />
           </Form.Item>
 
           <Form.Item
@@ -269,7 +270,7 @@ export const UsersPage = () => {
               { type: 'email', message: 'Ingresa un correo válido' }
             ]}
           >
-            <Input prefix={<MailOutlined />} placeholder="user@curvystyle.com" />
+            <Input prefix={<MailOutlined />} placeholder="user@curvystyle.com" maxLength={100} showCount />
           </Form.Item>
 
           <Form.Item
@@ -294,15 +295,22 @@ export const UsersPage = () => {
           {!editingUser && (
             <Form.Item
               label="Contraseña Temporal"
-              name="password"
-              rules={[{ required: true, message: 'Asigna una contraseña inicial' }]}
+              required
             >
               <Space.Compact style={{ width: '100%' }}>
-                <Input.Password
-                  prefix={<UnlockOutlined />}
-                  placeholder="Mínimo 6 caracteres"
-                  style={{ flex: 1 }}
-                />
+                <Form.Item
+                  name="password"
+                  noStyle
+                  rules={[{ required: true, message: 'Asigna una contraseña inicial' }]}
+                >
+                  <Input.Password
+                    prefix={<UnlockOutlined />}
+                    placeholder="Mínimo 6 caracteres"
+                    style={{ flex: 1 }}
+                    maxLength={50}
+                    showCount
+                  />
+                </Form.Item>
                 <Button onClick={handleGeneratePassword}>
                   Generar
                 </Button>
