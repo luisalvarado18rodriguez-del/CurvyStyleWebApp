@@ -34,4 +34,12 @@ export const inventoryController = new Elysia({ prefix: '/inventory' })
       quantityChange: t.Number(),
       reason: t.String()
     })
+  })
+  
+  .put('/:id', async ({ params: { id }, body }) => {
+    return await inventoryService.updateProduct(id, body as any);
+  })
+  
+  .delete('/:id', async ({ params: { id } }) => {
+    return await inventoryService.deleteProduct(id);
   });
