@@ -1,19 +1,24 @@
-export interface Product {
-  id: number;
-  name: string;
-  description?: string;
-  origin: string;
-  category?: string;
-}
-
 export interface ProductVariant {
   id: number;
   product_id: number;
   sku: string;
   barcode: string;
   size: string;
+  color?: string;
   price: number;
   stock: number;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  description?: string;
+  originId?: number;
+  originName?: string;
+  category?: string;
+  imageUrl?: string;
+  totalStock: number;
+  variants: ProductVariant[];
 }
 
 export interface User {

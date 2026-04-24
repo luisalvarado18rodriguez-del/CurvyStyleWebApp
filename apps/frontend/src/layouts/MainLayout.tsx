@@ -48,9 +48,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       breadcrumbName: 'Inventario',
     },
     {
-      key: '/sales',
+      key: '/history',
       icon: <HistoryOutlined />,
-      label: <Link to="/sales">Historial</Link>,
+      label: <Link to="/history">Historial</Link>,
       breadcrumbName: 'Historial',
     },
     {

@@ -4,7 +4,9 @@ import { curvystyleTheme } from './styles/theme';
 import { MainLayout } from './layouts/MainLayout';
 import { DashboardPage } from './modules/dashboard/pages/DashboardPage';
 import { InventoryPage } from './modules/inventory/pages/InventoryPage';
-import { POSPage } from './modules/pos/pages/POSPage';
+import { SalesPage } from './modules/sales/pages/SalesPage';
+import { HistoryPage } from './modules/history/pages/HistoryPage';
+import { UserManagementPage } from './modules/users/pages/UserManagementPage';
 import { CashPage } from './modules/cash/pages/CashPage';
 import { UsersPage } from './modules/users/pages/UsersPage';
 import { LoginPage } from './modules/auth/pages/LoginPage';
@@ -37,7 +39,8 @@ const AppRoutes = () => {
       <Routes>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
-        <Route path="/pos" element={<POSPage />} />
+        <Route path="/pos" element={<SalesPage />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="/cash" element={<CashPage />} />
         
         {/* Admin only routes */}
