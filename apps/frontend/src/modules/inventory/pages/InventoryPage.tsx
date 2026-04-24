@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
-import { 
-  Typography, 
-  Button, 
-  Space, 
-  Input, 
-  Tag, 
+import { useState, useEffect, useMemo } from 'react';
+import {
+  Typography,
+  Button,
+  Space,
+  Input,
+  Tag,
   Modal,
   Form,
   Select,
@@ -16,46 +16,58 @@ import {
   Card,
   List,
   Tooltip,
-  message,
   Divider,
-  Avatar
+  App,
+  Spin,
+  Upload,
+  Image,
+  Popconfirm
 } from 'antd';
 
-import { 
-  PlusOutlined, 
-  SearchOutlined, 
-  EditOutlined, 
-  DeleteOutlined,
-  BarcodeOutlined,
+import {
+  PlusOutlined,
+  SearchOutlined,
+  EditOutlined,
   AppstoreOutlined,
   GlobalOutlined,
-  StockOutlined,
   HistoryOutlined,
   SkinOutlined,
-  TagOutlined
+  TagOutlined,
+  ShoppingOutlined,
+  InboxOutlined,
+  CloseCircleFilled,
+  ThunderboltOutlined,
+  QrcodeOutlined,
+  DeleteOutlined
 } from '@ant-design/icons';
+
 import { inventoryService } from '../services/inventoryService';
+import { VariantsList } from '../components/VariantsList';
+import { Product } from '../../../types';
 
 const { Title, Text } = Typography;
 
 export const InventoryPage = () => {
+  const { message } = App.useApp();
+
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null);
-  const [selectedVariant, setSelectedVariant] = useState<any>(null);
-  const [inventory, setInventory] = useState<any[]>([]);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [inventory, setInventory] = useState<Product[]>([]);
   const [origins, setOrigins] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [form] = Form.useForm();
-  const [adjustForm] = Form.useForm();
 
   const fetchInventory = async () => {
     setLoading(true);
     try {
       const data = await inventoryService.getInventory();
-      setInventory(data);
-    } catch (error) {
-      message.error('Error al cargar el inventario');
+      setInventory(Array.isArray(data) ? data : []);
+    } catch (error: any) {
+      message.error(error.message || 'Error al cargar el inventario');
     } finally {
       setLoading(false);
     }
@@ -64,8 +76,8 @@ export const InventoryPage = () => {
   const fetchOrigins = async () => {
     try {
       const data = await inventoryService.getOrigins();
-      setOrigins(data);
-    } catch (error) {
+      setOrigins(Array.isArray(data) ? data : []);
+    } catch {
       console.error('Error al cargar orígenes');
     }
   };
@@ -75,81 +87,213 @@ export const InventoryPage = () => {
     fetchOrigins();
   }, []);
 
-  const handleCreateProduct = async (values: any) => {
+  // Búsqueda reactiva por nombre o categoría
+  const filteredInventory = useMemo(() => {
+    if (!searchText.trim()) return inventory;
+    const term = searchText.toLowerCase();
+    return inventory.filter(
+      (p) =>
+        p.name.toLowerCase().includes(term) ||
+        (p.category?.toLowerCase().includes(term) ?? false) ||
+        (p.originName?.toLowerCase().includes(term) ?? false)
+    );
+  }, [inventory, searchText]);
+
+  const openCreateModal = () => {
+    setEditingProduct(null);
+    setImageBase64(null);
+    form.resetFields();
+    form.setFieldsValue({ variants: [{ size: 'M', price: 0, stock: 0, barcode: '', sku: '' }] });
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (product: Product) => {
+    setEditingProduct(product);
+    // Restore existing image so the preview shows
+    setImageBase64(product.imageUrl ?? null);
+    form.setFieldsValue({
+      name: product.name,
+      category: product.category ? [product.category] : [],
+      originId: product.originId,
+      description: product.description,
+      variants: product.variants || []
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = async (values: any) => {
     try {
-      await inventoryService.createProduct(values);
-      message.success('Producto creado exitosamente');
+      setSubmitting(true);
+      
+      const payload = {
+        name: values.name,
+        userId: user?.id,
+        description: values.description || undefined,
+        originId: values.originId ?? undefined,
+        category: Array.isArray(values.category) ? (values.category[0] ?? undefined) : (values.category || undefined),
+        imageUrl: imageBase64 || undefined,
+        variants: (values.variants ?? []).map((v: any) => ({
+          ...v,
+          price: Number(v.price),
+          stock: Number(v.stock)
+        }))
+      };
+
+      if (editingProduct) {
+        await inventoryService.updateProduct(editingProduct.id, payload);
+        message.success('Producto actualizado con éxito');
+      } else {
+        await inventoryService.createProduct(payload);
+        message.success('Producto creado con éxito');
+      }
+      
       setIsModalOpen(false);
       form.resetFields();
+      setImageBase64(null);
       fetchInventory();
-    } catch (error) {
-      message.error('Error al crear el producto');
+    } catch (error: any) {
+      message.error(error.message || 'Error al guardar el producto');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleAdjustStock = async (values: any) => {
+  const handleGenerateSKU = (index: number) => {
+    const values = form.getFieldsValue();
+    const name = (values.name || '').substring(0, 3).toUpperCase();
+    const cat = Array.isArray(values.category) && values.category[0] 
+      ? values.category[0].substring(0, 3).toUpperCase() 
+      : 'GEN';
+    const variant = values.variants[index];
+    const size = (variant?.size || 'U').toUpperCase();
+    
+    // Agregamos un sufijo aleatorio de 3 caracteres para evitar colisiones
+    const suffix = Math.random().toString(36).substring(2, 5).toUpperCase();
+    
+    const newSku = `${name}-${cat}-${size}-${suffix}`.replace(/[^A-Z0-9-]/g, '');
+    const variants = [...values.variants];
+    variants[index] = { ...variants[index], sku: newSku };
+    form.setFieldsValue({ variants });
+  };
+
+  const handleGenerateBarcode = (index: number) => {
+    // Generates a random 12-digit string (EAN-13 style without check digit for simplicity)
+    const randomBarcode = Math.floor(Math.random() * 900000000000 + 100000000000).toString();
+    const values = form.getFieldsValue();
+    const variants = [...values.variants];
+    variants[index] = { ...variants[index], barcode: randomBarcode };
+    form.setFieldsValue({ variants });
+  };
+
+  const handleDelete = async (id: number) => {
     try {
-      await inventoryService.adjustStock({
-        variantId: selectedVariant.id,
-        quantityChange: values.quantityChange,
-        reason: values.reason
-      });
-      message.success('Stock actualizado');
-      setIsAdjustModalOpen(false);
-      adjustForm.resetFields();
+      await inventoryService.deleteProduct(id);
+      message.success('Producto eliminado correctamente');
       fetchInventory();
-    } catch (error) {
-      message.error('Error al ajustar stock');
+    } catch (error: any) {
+      message.error(error.message || 'Error al eliminar el producto');
     }
   };
 
-  const renderProductCard = (product: any) => (
-    <Card 
+  const renderProductCard = (product: Product) => (
+    <Card
       className="glass-card stagger-card"
       hoverable
       cover={
-        <div style={{ 
-          height: '240px', 
-          background: 'rgba(108, 73, 71, 0.05)', 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'center',
-          fontSize: '64px',
-          color: '#D9C5BD',
-          borderTopLeftRadius: '16px',
-          borderTopRightRadius: '16px',
-          overflow: 'hidden'
-        }}>
+        <div
+          style={{
+            height: '220px',
+            background: 'linear-gradient(135deg, rgba(108,73,71,0.08) 0%, rgba(217,197,189,0.15) 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '72px',
+            color: '#D9C5BD',
+            position: 'relative'
+          }}
+        >
           {product.imageUrl ? (
             <img src={product.imageUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
             <SkinOutlined />
           )}
+          {(product as any).totalStock < 5 && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 12,
+                right: 12,
+                background: '#f5222d',
+                color: '#fff',
+                borderRadius: '8px',
+                padding: '2px 10px',
+                fontSize: '11px',
+                fontWeight: 700,
+                letterSpacing: '0.5px',
+              }}
+            >
+              STOCK BAJO
+            </div>
+          )}
         </div>
       }
       actions={[
-        <Tooltip title="Ver Variantes"><AppstoreOutlined key="variants" onClick={() => { setSelectedProduct(product); }} /></Tooltip>,
-        <Tooltip title="Editar"><EditOutlined key="edit" /></Tooltip>,
-        <Tooltip title="Historial"><HistoryOutlined key="history" /></Tooltip>
+        <Tooltip title="Ver Variantes" key="variants">
+          <AppstoreOutlined onClick={() => setSelectedProduct(product)} />
+        </Tooltip>,
+        <Tooltip title="Editar producto" key="edit">
+          <EditOutlined onClick={() => openEditModal(product)} />
+        </Tooltip>,
+        <Tooltip title="Historial de ajustes" key="history">
+          <HistoryOutlined />
+        </Tooltip>,
+        <Popconfirm
+          key="delete"
+          title="Eliminar producto"
+          description="¿Estás seguro de eliminar este producto? Los códigos de barras y SKUs quedarán disponibles."
+          onConfirm={() => handleDelete(product.id)}
+          okText="Sí, eliminar"
+          cancelText="No"
+          okButtonProps={{ danger: true }}
+        >
+          <Tooltip title="Eliminar producto">
+            <DeleteOutlined style={{ color: '#ff4d4f' }} />
+          </Tooltip>
+        </Popconfirm>,
       ]}
       style={{ borderRadius: '16px', overflow: 'hidden' }}
     >
       <Card.Meta
         title={
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '18px', fontWeight: 700, color: '#6C4947' }}>{product.name}</span>
-            <Tag color="#6C4947" variant="borderless" style={{ margin: 0, borderRadius: '4px' }}>
-              {product.originName || 'Local'}
-            </Tag>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '16px', fontWeight: 700, color: '#6C4947', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {product.name}
+            </span>
+            {product.originName && (
+              <Tag color="#6C4947" style={{ margin: 0, borderRadius: '4px', flexShrink: 0, fontSize: '11px' }}>
+                <GlobalOutlined /> {product.originName}
+              </Tag>
+            )}
           </div>
         }
         description={
-          <div style={{ marginTop: '12px' }}>
-            <Space orientation="vertical" size={2} style={{ width: '100%' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text type="secondary"><TagOutlined /> {product.category || 'Sin categoría'}</Text>
-                <Badge count={`${product.totalStock} uds`} style={{ backgroundColor: product.totalStock < 5 ? '#f5222d' : '#52c41a' }} />
+          <div style={{ marginTop: '8px' }}>
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text type="secondary" style={{ fontSize: '13px' }}>
+                  <TagOutlined /> {product.category || 'Sin categoría'}
+                </Text>
+                <Badge
+                  count={`${product.totalStock ?? 0} uds`}
+                  style={{
+                    backgroundColor: (product.totalStock ?? 0) < 5 ? '#f5222d' : '#52c41a',
+                    fontSize: '11px',
+                  }}
+                />
               </div>
+              <Text type="secondary" style={{ fontSize: '12px' }}>
+                <ShoppingOutlined /> {product.variants?.length ?? 0} variante{(product.variants?.length ?? 0) !== 1 ? 's' : ''}
+              </Text>
             </Space>
           </div>
         }
@@ -159,168 +303,321 @@ export const InventoryPage = () => {
 
   return (
     <div className="inventory-container page-transition">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
         <div>
           <Title level={2} style={{ margin: 0, fontWeight: 800 }}>Módulo de Inventario</Title>
-          <Text type="secondary">Gestiona tus existencias con una vista rápida y premium.</Text>
+          <Text type="secondary">Gestiona tus existencias con vista rápida y control total.</Text>
         </div>
-        <Button 
-          type="primary" 
-          size="large" 
-          icon={<PlusOutlined />} 
-          onClick={() => setIsModalOpen(true)} 
-          style={{ height: '48px', borderRadius: '12px' }}
+        <Button
+          type="primary"
+          size="large"
+          icon={<PlusOutlined />}
+          onClick={openCreateModal}
+          style={{ height: '48px', padding: '0 24px', borderRadius: '12px', fontWeight: 600 }}
+          className="stagger-1"
         >
           Nuevo Producto
         </Button>
       </div>
 
-      <div className="glass-card" style={{ padding: '16px', borderRadius: '16px', marginBottom: '32px' }}>
-        <Input 
+      <div className="glass-card" style={{ padding: '16px', borderRadius: '16px', marginBottom: '28px' }}>
+        <Input
           size="large"
-          prefix={<SearchOutlined style={{ color: '#D9C5BD' }} />} 
-          placeholder="Buscar por nombre, SKU, código de barras o categoría..." 
+          prefix={<SearchOutlined style={{ color: '#D9C5BD' }} />}
+          placeholder="Buscar por nombre, categoría o procedencia..."
           style={{ borderRadius: '12px', border: 'none', background: 'rgba(255,255,255,0.5)' }}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          allowClear
         />
       </div>
 
-      <List
-        grid={{ gutter: 24, xs: 1, sm: 2, md: 3, lg: 3, xl: 4, xxl: 4 }}
-        dataSource={inventory}
-        loading={loading}
-        renderItem={(item) => (
-          <List.Item>
-            {renderProductCard(item)}
-          </List.Item>
-        )}
-        locale={{ emptyText: <Empty description="No hay productos registrados" /> }}
-      />
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
+          <Spin size="large" />
+        </div>
+      ) : (
+        <List
+          grid={{ gutter: 24, xs: 1, sm: 2, md: 3, lg: 3, xl: 4, xxl: 4 }}
+          dataSource={filteredInventory}
+          locale={{ emptyText: <Empty description={searchText ? 'Sin resultados para tu búsqueda' : 'No hay productos registrados'} /> }}
+          renderItem={(item) => (
+            <List.Item>
+              {renderProductCard(item)}
+            </List.Item>
+          )}
+        />
+      )}
 
-      {/* Modal: Nuevo Producto */}
       <Modal
-        title={<Title level={4} style={{ margin: 0 }}>Registrar Nuevo Producto</Title>}
+        title={
+          <Title level={4} style={{ margin: 0 }}>
+            {editingProduct ? `Editar: ${editingProduct.name}` : 'Registrar Nuevo Producto'}
+          </Title>
+        }
         open={isModalOpen}
-        onCancel={() => setIsModalOpen(false)}
+        onCancel={() => { setIsModalOpen(false); form.resetFields(); setImageBase64(null); }}
         footer={null}
-        width={800}
+        width={900}
         centered
+        styles={{ content: { borderRadius: '20px', padding: '32px' } }}
+        destroyOnHidden
       >
-        <Form form={form} layout="vertical" onFinish={handleCreateProduct} style={{ marginTop: '24px' }}>
-          <Row gutter={24}>
-            <Col span={12}>
-              <Form.Item label="Nombre del Producto" name="name" rules={[{ required: true }]}>
-                <Input size="large" placeholder="Ej. Vestido Gala Velvet" />
+        <Form form={form} layout="vertical" onFinish={handleSubmit} style={{ marginTop: '16px' }}>
+          <Row gutter={28}>
+            <Col span={14}>
+              <Form.Item
+                label="Nombre del Producto"
+                name="name"
+                rules={[{ required: true, message: 'El nombre es obligatorio' }]}
+              >
+                <Input size="large" placeholder="Ej. Vestido Gala Velvet" maxLength={120} showCount />
               </Form.Item>
+
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item label="Categoría" name="category">
+                    <Select size="large" placeholder="Seleccionar o escribir..." mode="tags" maxCount={1}>
+                      <Select.Option value="Vestidos">Vestidos</Select.Option>
+                      <Select.Option value="Pantalones">Pantalones</Select.Option>
+                      <Select.Option value="Gala">Gala</Select.Option>
+                      <Select.Option value="Tops">Tops</Select.Option>
+                      <Select.Option value="Accesorios">Accesorios</Select.Option>
+                      <Select.Option value="Calzado">Calzado</Select.Option>
+                    </Select>
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="Procedencia" name="originId">
+                    <Select size="large" placeholder="Seleccionar origen..." allowClear>
+                      {origins.map((o) => (
+                        <Select.Option key={o.id} value={o.id}>{o.name}</Select.Option>
+                      ))}
+                    </Select>
+                  </Form.Item>
+                </Col>
+              </Row>
             </Col>
-            <Col span={12}>
-              <Form.Item label="Categoría" name="category">
-                <Select size="large" placeholder="Seleccionar o escribir..." mode="tags">
-                  <Select.Option value="Vestidos">Vestidos</Select.Option>
-                  <Select.Option value="Pantalones">Pantalones</Select.Option>
-                  <Select.Option value="Gala">Gala</Select.Option>
-                </Select>
+
+            <Col span={10}>
+              <Form.Item label="Imagen del Producto">
+                {imageBase64 ? (
+                  <div style={{ position: 'relative', width: '100%' }}>
+                    <Image
+                      src={imageBase64}
+                      alt="preview"
+                      style={{
+                        width: '100%',
+                        height: '174px',
+                        objectFit: 'cover',
+                        borderRadius: '12px',
+                        border: '2px solid #f0e6e4',
+                        display: 'block',
+                      }}
+                      preview={false}
+                    />
+                    <Button
+                      type="text"
+                      danger
+                      icon={<CloseCircleFilled />}
+                      size="small"
+                      onClick={() => setImageBase64(null)}
+                      style={{
+                        position: 'absolute',
+                        top: 8,
+                        right: 8,
+                        background: 'rgba(255,255,255,0.92)',
+                        borderRadius: '50%',
+                        padding: '2px 6px',
+                        lineHeight: 1,
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.15)',
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <Upload.Dragger
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    maxCount={1}
+                    showUploadList={false}
+                    beforeUpload={(file) => {
+                      if (file.size > 2 * 1024 * 1024) {
+                        message.error('La imagen no debe superar 2 MB');
+                        return Upload.LIST_IGNORE;
+                      }
+                      const reader = new FileReader();
+                      reader.readAsDataURL(file);
+                      reader.onload = () => setImageBase64(reader.result as string);
+                      return false;
+                    }}
+                    style={{
+                      background: 'rgba(108,73,71,0.03)',
+                      borderColor: '#D9C5BD',
+                      borderRadius: '12px',
+                      height: '174px',
+                    }}
+                  >
+                    <div style={{ paddingTop: '20px' }}>
+                      <InboxOutlined style={{ fontSize: 32, color: '#D9C5BD' }} />
+                      <p style={{ fontSize: 13, color: '#999', margin: '8px 0 4px' }}>
+                        Arrastra o haz clic para subir
+                      </p>
+                      <p style={{ fontSize: 11, color: '#bbb', margin: 0 }}>
+                        JPG · PNG · WEBP · GIF · Máx. 2 MB
+                      </p>
+                    </div>
+                  </Upload.Dragger>
+                )}
               </Form.Item>
             </Col>
           </Row>
 
-          <Row gutter={24}>
-            <Col span={8}>
-              <Form.Item label="Procedencia" name="originId">
-                <Select size="large">
-                  {origins.map(o => <Select.Option key={o.id} value={o.id}>{o.name}</Select.Option>)}
-                </Select>
-              </Form.Item>
-            </Col>
-            <Col span={16}>
-              <Form.Item label="URL de Imagen" name="imageUrl">
-                <Input size="large" placeholder="https://..." />
-              </Form.Item>
-            </Col>
-          </Row>
+          {/* ── Sección de variantes ── */}
+          <>
+              <Divider orientation="left" style={{ marginTop: '4px' }}>
+                <AppstoreOutlined /> Variantes y Tallas
+              </Divider>
 
-          <Divider titlePlacement="left"><AppstoreOutlined /> Variantes y Tallas</Divider>
-
-          <Form.List name="variants" initialValue={[{ size: 'M', price: 0, stock: 0, barcode: '' }]}>
-            {(fields, { add, remove }) => (
-              <>
-                {fields.map(({ key, name, ...restField }) => (
-                  <Space key={key} style={{ display: 'flex', marginBottom: 8 }} align="baseline">
-                    <Form.Item {...restField} name={[name, 'size']} rules={[{ required: true }]}><Input placeholder="Talla" style={{ width: 80 }} /></Form.Item>
-                    <Form.Item {...restField} name={[name, 'price']} rules={[{ required: true }]}><InputNumber placeholder="Precio" prefix="S/" /></Form.Item>
-                    <Form.Item {...restField} name={[name, 'stock']} rules={[{ required: true }]}><InputNumber placeholder="Stock" /></Form.Item>
-                    <Form.Item {...restField} name={[name, 'barcode']} rules={[{ required: true }]}><Input placeholder="Cód. Barras" /></Form.Item>
-                    <Form.Item {...restField} name={[name, 'sku']}><Input placeholder="SKU (Opcional)" /></Form.Item>
-                    {fields.length > 1 && <Button type="text" danger onClick={() => remove(name)} icon={<DeleteOutlined />} />}
+              <Row gutter={10} style={{ marginBottom: '6px', paddingLeft: '4px' }}>
+                <Col flex="80px">
+                  <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Talla
+                  </Text>
+                </Col>
+                <Col flex="120px">
+                  <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Precio S/
+                  </Text>
+                </Col>
+                <Col flex="90px">
+                  <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Stock
+                  </Text>
+                </Col>
+                <Col flex="auto">
+                  <Space size={4}>
+                    <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      Cód. Barras
+                    </Text>
+                    <Tooltip title="Código impreso en el producto (EAN-13). El POS lo escanea para identificar la variante y descontar stock automáticamente.">
+                      <span style={{ color: '#D9C5BD', cursor: 'help', fontSize: 12 }}>ⓘ</span>
+                    </Tooltip>
                   </Space>
-                ))}
-                <Button type="dashed" onClick={() => add()} block icon={<PlusOutlined />} style={{ marginTop: '8px' }}>
-                  Añadir Variante
-                </Button>
-              </>
-            )}
-          </Form.List>
+                </Col>
+                <Col flex="130px">
+                  <Space size={4}>
+                    <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      SKU
+                    </Text>
+                    <Tooltip title="Código interno tuyo (opcional). Útil para organización y reportes.">
+                      <span style={{ color: '#D9C5BD', cursor: 'help', fontSize: 12 }}>ⓘ</span>
+                    </Tooltip>
+                  </Space>
+                </Col>
+                <Col flex="36px" />
+              </Row>
 
-          <div style={{ display: 'flex', justifyContent: 'end', gap: '12px', marginTop: '32px' }}>
-            <Button size="large" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
-            <Button size="large" type="primary" htmlType="submit">Guardar Inventario</Button>
+              <Form.List name="variants" initialValue={[{ size: 'M', price: 0, stock: 0, barcode: '', sku: '' }]}>
+                {(fields, { add, remove }) => (
+                  <>
+                    {fields.map(({ key, name, ...restField }) => (
+                      <Row key={key} gutter={10} align="middle" style={{ marginBottom: '10px' }}>
+                        {/* Hidden field for ID to ensure updates work */}
+                        <Form.Item name={[name, 'id']} hidden><input /></Form.Item>
+                        <Col flex="80px">
+                          <Form.Item {...restField} name={[name, 'size']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
+                            <Input placeholder="XS / S / M…" />
+                          </Form.Item>
+                        </Col>
+                        <Col flex="120px">
+                          <Form.Item {...restField} name={[name, 'price']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
+                            <InputNumber prefix="S/" style={{ width: '100%' }} min={0} precision={2} placeholder="0.00" />
+                          </Form.Item>
+                        </Col>
+                        <Col flex="90px">
+                          <Form.Item {...restField} name={[name, 'stock']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
+                            <InputNumber style={{ width: '100%' }} min={0} placeholder="0" />
+                          </Form.Item>
+                        </Col>
+                        <Col flex="auto">
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'barcode']}
+                            rules={[{ required: true, message: 'Requerido' }]}
+                            style={{ marginBottom: 0 }}
+                          >
+                            <Input 
+                              placeholder="Escanear o generar" 
+                              suffix={
+                                <Tooltip title="Generar código aleatorio">
+                                  <QrcodeOutlined 
+                                    style={{ color: '#D9C5BD', cursor: 'pointer' }} 
+                                    onClick={() => handleGenerateBarcode(name)} 
+                                  />
+                                </Tooltip>
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col flex="130px">
+                          <Form.Item {...restField} name={[name, 'sku']} style={{ marginBottom: 0 }}>
+                            <Input 
+                              placeholder="SKU Interno" 
+                              suffix={
+                                <Tooltip title="Generar SKU automático">
+                                  <ThunderboltOutlined 
+                                    style={{ color: '#D9C5BD', cursor: 'pointer' }} 
+                                    onClick={() => handleGenerateSKU(name)} 
+                                  />
+                                </Tooltip>
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col flex="36px" style={{ textAlign: 'center' }}>
+                          {fields.length > 1 && (
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<CloseCircleFilled style={{ fontSize: 16 }} />}
+                              onClick={() => remove(name)}
+                              style={{ padding: 0, display: 'flex', alignItems: 'center' }}
+                            />
+                          )}
+                        </Col>
+                      </Row>
+                    ))}
+                    <Button
+                      type="dashed"
+                      onClick={() => add({ size: '', price: 0, stock: 0, barcode: '', sku: '' })}
+                      block
+                      icon={<PlusOutlined />}
+                      style={{ marginTop: '4px', borderColor: '#D9C5BD', color: '#6C4947' }}
+                    >
+                      Añadir Variante
+                    </Button>
+                  </>
+                )}
+              </Form.List>
+            </>
+
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '28px' }}>
+            <Button size="large" onClick={() => { setIsModalOpen(false); form.resetFields(); setImageBase64(null); }}>
+              Cancelar
+            </Button>
+            <Button size="large" type="primary" htmlType="submit" loading={submitting}>
+              {editingProduct ? 'Guardar Cambios' : 'Crear Producto'}
+            </Button>
           </div>
         </Form>
       </Modal>
 
-      {/* Modal: Detalle de Variantes y Ajuste */}
-      <Modal
-        title={selectedProduct ? `Variantes: ${selectedProduct.name}` : ''}
-        open={!!selectedProduct}
-        onCancel={() => setSelectedProduct(null)}
-        footer={null}
-        width={700}
-      >
-        <List
-          dataSource={selectedProduct?.variants || []}
-          renderItem={(variant: any) => (
-            <List.Item 
-              actions={[
-                <Button 
-                  icon={<StockOutlined />} 
-                  onClick={() => { setSelectedVariant(variant); setIsAdjustModalOpen(true); }}
-                >
-                  Aj. Stock
-                </Button>
-              ]}
-            >
-              <List.Item.Meta
-                avatar={<Avatar style={{ backgroundColor: '#6C4947' }}>{variant.size}</Avatar>}
-                title={<Space><Text strong>{variant.sku}</Text> <Text type="secondary"><BarcodeOutlined /> {variant.barcode}</Text></Space>}
-                description={`Stock actual: ${variant.stock} unidades | Precio: S/ ${variant.price}`}
-              />
-            </List.Item>
-          )}
-        />
-      </Modal>
-
-      {/* Modal: Ajuste de Stock */}
-      <Modal
-        title="Ajustar Existencias"
-        open={isAdjustModalOpen}
-        onCancel={() => setIsAdjustModalOpen(false)}
-        onOk={() => adjustForm.submit()}
-      >
-        <Form form={adjustForm} layout="vertical" onFinish={handleAdjustStock}>
-          <Form.Item label="Cantidad a ajustar (+ o -)" name="quantityChange" rules={[{ required: true }]}>
-            <InputNumber style={{ width: '100%' }} placeholder="Ej: 5 para sumar, -2 para restar" />
-          </Form.Item>
-          <Form.Item label="Motivo" name="reason" rules={[{ required: true }]}>
-            <Select>
-              <Select.Option value="Ingreso manual">Ingreso manual</Select.Option>
-              <Select.Option value="Devolución">Devolución</Select.Option>
-              <Select.Option value="Error de conteo">Error de conteo</Select.Option>
-              <Select.Option value="Venta manual">Venta manual</Select.Option>
-            </Select>
-          </Form.Item>
-        </Form>
-      </Modal>
+      <VariantsList
+        product={selectedProduct}
+        onClose={() => setSelectedProduct(null)}
+        onStockUpdated={fetchInventory}
+      />
     </div>
   );
 };
-
-
