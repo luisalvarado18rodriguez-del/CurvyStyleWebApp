@@ -61,10 +61,12 @@ CREATE TABLE IF NOT EXISTS inventory.products (
     description TEXT,
     origin_id INTEGER REFERENCES inventory.origins(id),
     category_id INTEGER REFERENCES inventory.categories(id),
+    category VARCHAR(100),
     image_url TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
 
 -- Product Variants (The Matrix: Sizes/Colors)
 CREATE TABLE IF NOT EXISTS inventory.product_variants (
