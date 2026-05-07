@@ -6,6 +6,7 @@ import { authController } from './modules/core/auth.controller'
 import { userController } from './modules/core/user.controller'
 import { salesController } from './modules/sales/sales.controller'
 import { historyController } from './modules/history/history.controller'
+import { financeController } from './modules/finance/finance.controller'
 
 const app = new Elysia()
     .use(cors())
@@ -25,6 +26,7 @@ const app = new Elysia()
     .use(inventoryController)
     .use(salesController)
     .use(historyController)
+    .use(financeController)
     .get('/', () => 'Curvystyle API - Online')
     .listen(3000)
 
