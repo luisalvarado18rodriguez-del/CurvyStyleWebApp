@@ -1,51 +1,103 @@
-# Curvystyle - Monorepo
+# CurvyStyle POS — Monorepo
 
-Sistema moderno desarrollado con una arquitectura de monorepo utilizando **Turborepo** y **Bun**.
+Sistema POS móvil para tienda de ropa, con arquitectura de monorepo **Turborepo + Bun**.
 
 ## 🚀 Stack Tecnológico
 
-- **Monorepo**: [Turborepo](https://turbo.build/) + [Bun Workspaces](https://bun.sh/)
-- **Backend**: [ElysiaJS](https://elysiajs.com/) (Bun runtime)
-- **Frontend**: [React](https://react.dev/) + [Ant Design](https://ant.design/) (Vite)
-- **Base de Datos**: [PostgreSQL](https://www.postgresql.org/) (Sin ORM, SQL puro)
-- **Contenedores**: [Docker Compose](https://docs.docker.com/compose/) para infraestructura.
+| Capa | Tecnología |
+|------|-----------|
+| **Monorepo** | [Turborepo](https://turbo.build/) + [Bun Workspaces](https://bun.sh/) |
+| **Backend API** | [ElysiaJS](https://elysiajs.com/) (Bun runtime) |
+| **App Móvil** | [Expo](https://expo.dev/) (React Native) — **Android** |
+| **Base de Datos** | [PostgreSQL 16](https://www.postgresql.org/) (SQL puro, sin ORM) |
+| **Contenedores** | [Docker Compose](https://docs.docker.com/compose/) |
+| **Bluetooth** | `react-native-bluetooth-escpos-printer` (ESC/POS, SPP Classic) |
 
 ## 📦 Estructura del Proyecto
 
 ```text
 curvystyle/
 ├── apps/
-│   ├── backend/       # API con ElysiaJS (Puerto 3000)
-│   └── frontend/      # App con React + AntDesign (Puerto 5003)
+│   ├── backend/          # API REST con ElysiaJS (Puerto 3000)
+│   │   └── src/
+│   │       ├── modules/
+│   │       │   ├── core/       # Auth, Users
+│   │       │   ├── inventory/  # Productos y variantes
+│   │       │   ├── sales/      # POS / Ventas
+│   │       │   ├── finance/    # Turnos de caja / Arqueo ✅
+│   │       │   └── history/    # Movimientos de stock
+│   │       └── db/
+│   └── mobile/           # App Expo (React Native) — Android
+│       ├── app/
+│       │   ├── (auth)/   # Login
+│       │   └── (app)/    # POS, Inventario, Caja, Historial, Config
+│       ├── services/
+│       │   ├── api/      # Axios client + endpoints tipados
+│       │   └── printer/  # ESC/POS builder para CX58D 57mm
+│       ├── store/        # Zustand (auth, cart, bluetooth)
+│       └── constants/    # Design tokens (paleta CurvyStyle)
 ├── docs/
-│   ├── db/           # Esquemas y seeds de la base de datos
-│   └── context/      # TDR y documentación del proyecto
-├── packages/         # Librerías compartidas (futuro)
+│   ├── db/               # Schemas SQL y funciones PostgreSQL
+│   └── context/          # TDR y brand identity
 └── docker-compose.yml
 ```
 
-## 🛠️ Comandos Rápidos
+## 🛠️ Comandos de Desarrollo
 
-### Desarrollo
-Para iniciar todo el entorno (Backend + Frontend) con la interfaz interactiva de Turbo:
+### Backend + Base de datos
+```bash
+# Levantar PostgreSQL
+bun db:up
+
+# Iniciar solo el backend (watch mode)
+cd apps/backend && bun dev
+```
+
+### App Móvil
+```bash
+# Desarrollo (Expo Go en dispositivo físico)
+cd apps/mobile && bun dev
+
+# Android directo
+cd apps/mobile && bun android
+```
+
+### Todo el monorepo
 ```bash
 bun dev
 ```
 
-### Base de Datos (Docker)
-Levantar Postgres con la configuración del proyecto:
-```bash
-bun db:up
-```
-Detener la base de datos:
-```bash
-bun db:down
-```
+## 📡 API Endpoints
 
-## 🔗 Puertos
-- **Frontend**: [http://localhost:5003](http://localhost:5003)
-- **Backend**: [http://localhost:3000](http://localhost:3000)
-- **Postgres**: `localhost:5432`
+| Módulo | Ruta | Descripción |
+|--------|------|-------------|
+| Auth | `POST /auth/login` | Login con JWT |
+| Users | `GET /users` | Gestión de usuarios |
+| Inventory | `GET /inventory` | Productos y variantes |
+| Sales | `POST /sales` | Procesar venta |
+| Finance | `POST /finance/sessions` | Abrir turno de caja |
+| Finance | `GET /finance/sessions/active` | Sesión activa |
+| Finance | `PATCH /finance/sessions/:id/close` | Cerrar turno |
+| Finance | `POST /finance/sessions/:id/transactions` | Ingreso/Egreso |
+| Finance | `POST /finance/reconciliations` | Arqueo diario |
+
+## 🖨️ Impresora Bluetooth
+
+- **Modelo**: JPSYSTEMS CX58D (57mm, ESC/POS)
+- **Conexión**: Bluetooth Classic (SPP)
+- **Ancho de impresión**: 48mm (~32 caracteres)
+- **Configuración**: desde la pantalla **Configuración → Impresora Bluetooth** en la app
+
+## 🔗 Puertos (Desarrollo)
+
+| Servicio | Puerto |
+|----------|--------|
+| **Backend API** | `localhost:3000` |
+| **Swagger UI** | `localhost:3000/swagger` |
+| **PostgreSQL** | `localhost:5432` |
+| **Expo Metro** | `localhost:8081` |
 
 ## 📖 Documentación
-Consulta la carpeta `docs/` para detalles sobre el TDR y el diseño de la base de datos.
+
+- `docs/context/` — TDR y Brand Identity de CurvyStyle
+- `docs/db/` — Schemas SQL y estándares de arquitectura de datos
