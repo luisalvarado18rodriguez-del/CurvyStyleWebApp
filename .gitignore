@@ -16,6 +16,7 @@ bun.lockb
 # environment
 .env
 .env.*
+.dev.vars
 apps/backend/.env
 apps/frontend/.env
 
@@ -29,6 +30,9 @@ yarn-error.log*
 .vscode/
 .idea/
 .DS_Store
+
+# wrangler
+.wrangler/
 
 # database data (local only)
 postgres_data/
