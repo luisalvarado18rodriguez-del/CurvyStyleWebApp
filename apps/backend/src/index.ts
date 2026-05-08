@@ -1,35 +1,41 @@
-import { Elysia } from 'elysia'
-import { cors } from '@elysiajs/cors'
-import { swagger } from '@elysiajs/swagger'
-import { inventoryController } from './modules/inventory/inventory.controller'
+import { Hono } from 'hono'
+import { cors } from 'hono/cors'
+import type { Bindings } from './types/env'
 import { authController } from './modules/core/auth.controller'
 import { userController } from './modules/core/user.controller'
+import { inventoryController } from './modules/inventory/inventory.controller'
 import { salesController } from './modules/sales/sales.controller'
-import { historyController } from './modules/history/history.controller'
 import { financeController } from './modules/finance/finance.controller'
+import { historyController } from './modules/history/history.controller'
 
-const app = new Elysia()
-    .use(cors())
-    .use(swagger())
-    // Global error handler — exposes Postgres detail/hint for debugging (standards.md §6)
-    .onError(({ error, set }) => {
-        const pg = error as any;
-        const message = pg?.message ?? String(error);
-        const detail  = pg?.detail  ?? undefined;
-        const hint    = pg?.hint    ?? undefined;
-        console.error('[API Error]', { message, detail, hint });
-        set.status = 500;
-        return { error: message, detail, hint };
-    })
-    .use(authController)
-    .use(userController)
-    .use(inventoryController)
-    .use(salesController)
-    .use(historyController)
-    .use(financeController)
-    .get('/', () => 'Curvystyle API - Online')
-    .listen(3000)
+const app = new Hono<{ Bindings: Bindings }>()
 
-console.log(
-  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
-);
+app.use('*', cors())
+
+app.get('/', (c) => c.text('Curvystyle API - Online'))
+
+app.get('/files/*', async (c) => {
+  const key = c.req.param('*')
+  const object = await c.env.R2.get(key)
+  if (!object) return c.text('Not found', 404)
+  return new Response(object.body as BodyInit, {
+    headers: {
+      'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+      'Cache-Control': 'public, max-age=31536000',
+    },
+  })
+})
+
+app.route('/auth', authController)
+app.route('/users', userController)
+app.route('/inventory', inventoryController)
+app.route('/sales', salesController)
+app.route('/finance', financeController)
+app.route('/history', historyController)
+
+app.onError((err, c) => {
+  console.error('[API Error]', err.message)
+  return c.json({ error: err.message }, 500)
+})
+
+export default app
