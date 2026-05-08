@@ -1,59 +1,40 @@
-import { Elysia, t } from 'elysia'
+import { Hono } from 'hono'
+import type { Bindings } from '../../types/env'
+import { createDb } from '../../db/config'
 import { coreService } from './core.service'
-import { hashPassword } from '../../core/jwt' // I'll check where hashPassword is or just use Bun.password
+import { hashPassword } from '../../core/password'
 
-export const userController = new Elysia({ prefix: '/users' })
-    .get('/', async () => {
-        return await coreService.getUsers();
-    })
-    
-    .post('/', async ({ body, set }) => {
-        try {
-            const { password, ...userData } = body as any;
-            const passwordHash = await Bun.password.hash(password);
-            
-            return await coreService.createUser({
-                ...userData,
-                passwordHash
-            });
-        } catch (error: any) {
-            set.status = 400;
-            return { message: error.message };
-        }
-    }, {
-        body: t.Object({
-            email: t.String(),
-            password: t.String(),
-            fullName: t.String(),
-            role: t.Optional(t.String()),
-            enable: t.Optional(t.Boolean())
-        })
-    })
-    
-    .put('/:id', async ({ params: { id }, body, set }) => {
-        try {
-            const { password, ...userData } = body as any;
-            const updateData: any = { id: parseInt(id), ...userData };
-            
-            if (password) {
-                updateData.passwordHash = await Bun.password.hash(password);
-            }
-            
-            return await coreService.updateUser(updateData);
-        } catch (error: any) {
-            set.status = 400;
-            return { message: error.message };
-        }
-    }, {
-        body: t.Object({
-            email: t.Optional(t.String()),
-            password: t.Optional(t.String()),
-            fullName: t.Optional(t.String()),
-            role: t.Optional(t.String()),
-            enable: t.Optional(t.Boolean())
-        })
-    })
-    
-    .delete('/:id', async ({ params: { id } }) => {
-        return await coreService.deleteUser(parseInt(id));
-    });
+export const userController = new Hono<{ Bindings: Bindings }>()
+
+userController.get('/', async (c) => {
+  const db = createDb(c.env.DB)
+  return c.json(await coreService.getUsers(db))
+})
+
+userController.post('/', async (c) => {
+  try {
+    const { password, ...userData } = await c.req.json()
+    const db = createDb(c.env.DB)
+    const passwordHash = await hashPassword(password)
+    return c.json(await coreService.createUser(db, { ...userData, passwordHash }))
+  } catch (error: any) {
+    return c.json({ message: error.message }, 400)
+  }
+})
+
+userController.put('/:id', async (c) => {
+  try {
+    const { password, ...userData } = await c.req.json()
+    const db = createDb(c.env.DB)
+    const updateData: any = { id: parseInt(c.req.param('id')), ...userData }
+    if (password) updateData.passwordHash = await hashPassword(password)
+    return c.json(await coreService.updateUser(db, updateData))
+  } catch (error: any) {
+    return c.json({ message: error.message }, 400)
+  }
+})
+
+userController.delete('/:id', async (c) => {
+  const db = createDb(c.env.DB)
+  return c.json(await coreService.deleteUser(db, parseInt(c.req.param('id'))))
+})

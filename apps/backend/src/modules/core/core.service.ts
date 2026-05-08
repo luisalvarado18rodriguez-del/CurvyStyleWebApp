@@ -1,85 +1,72 @@
-import sql from '../../db/config';
+import type { DB } from '../../db/config'
+import { coreUsers } from '../../db/schema'
+import { eq } from 'drizzle-orm'
 
 export const coreService = {
-    // AUTH / INTERNAL
-    getUserCredentials: async (email: string) => {
-        const payload = { email };
-        const [res] = await sql`SELECT core.get_user_credentials(${payload}::jsonb) as result`;
-        return res.result;
-    },
+  getUserCredentials: async (db: DB, email: string) => {
+    const [user] = await db.select({
+      id: coreUsers.id,
+      email: coreUsers.email,
+      passwordHash: coreUsers.passwordHash,
+      enable: coreUsers.enable,
+    }).from(coreUsers).where(eq(coreUsers.email, email))
+    return user ?? null
+  },
 
-    getUserLoginData: async (id: number) => {
-        const payload = { id };
-        const [res] = await sql`SELECT core.get_user_login_data(${payload}::jsonb) as result`;
-        return res.result;
-    },
+  getUserLoginData: async (db: DB, id: number) => {
+    const [user] = await db.select({
+      id: coreUsers.id,
+      email: coreUsers.email,
+      fullName: coreUsers.fullName,
+      role: coreUsers.role,
+    }).from(coreUsers).where(eq(coreUsers.id, id))
+    return user ?? null
+  },
 
-    // CRUD OPERATIONS
-    getUsers: async () => {
-        try {
-            const [res] = await sql`SELECT core.get_users('{}'::jsonb) as result`;
-            return res.result;
-        } catch (error) {
-            console.error('Error in getUsers service:', error);
-            throw error;
-        }
-    },
+  getUsers: async (db: DB) => {
+    return db.select({
+      id: coreUsers.id,
+      email: coreUsers.email,
+      fullName: coreUsers.fullName,
+      role: coreUsers.role,
+      enable: coreUsers.enable,
+      createdAt: coreUsers.createdAt,
+    }).from(coreUsers)
+  },
 
-    createUser: async (data: any) => {
-        try {
-            const [res] = await sql`SELECT core.create_user(${data}::jsonb) as result`;
-            return res.result;
-        } catch (error: any) {
-            console.error('Error in createUser service:', {
-                message: error.message,
-                detail: error.detail,
-                hint: error.hint,
-                where: error.where
-            });
-            throw error;
-        }
-    },
+  createUser: async (db: DB, data: any) => {
+    const [user] = await db.insert(coreUsers).values({
+      email: data.email,
+      passwordHash: data.passwordHash,
+      fullName: data.fullName,
+      role: data.role || 'seller',
+    }).returning()
+    return user
+  },
 
-    saveUser: async (data: any) => {
-        try {
-            // This is a wrapper for createUser or a direct insert if needed
-            // Based on auth.controller.ts usage, it expects full_name, etc.
-            const payload = {
-                email: data.email,
-                passwordHash: data.password_hash,
-                fullName: data.full_name,
-                role: data.role || 'seller'
-            };
-            const [res] = await sql`SELECT core.create_user(${payload}::jsonb) as result`;
-            return res.result;
-        } catch (error: any) {
-            console.error('Error in saveUser service:', error);
-            throw error;
-        }
-    },
+  saveUser: async (db: DB, data: any) => {
+    const [user] = await db.insert(coreUsers).values({
+      email: data.email,
+      passwordHash: data.password_hash,
+      fullName: data.full_name,
+      role: data.role || 'seller',
+    }).returning()
+    return user
+  },
 
-    updateUser: async (data: any) => {
-        try {
-            const [res] = await sql`SELECT core.update_user(${data}::jsonb) as result`;
-            return res.result;
-        } catch (error: any) {
-            console.error('Error in updateUser service:', {
-                message: error.message,
-                detail: error.detail,
-                hint: error.hint
-            });
-            throw error;
-        }
-    },
+  updateUser: async (db: DB, data: any) => {
+    const updates: Partial<typeof coreUsers.$inferInsert> = {}
+    if (data.email !== undefined) updates.email = data.email
+    if (data.passwordHash !== undefined) updates.passwordHash = data.passwordHash
+    if (data.fullName !== undefined) updates.fullName = data.fullName
+    if (data.role !== undefined) updates.role = data.role
+    if (data.enable !== undefined) updates.enable = data.enable
+    const [user] = await db.update(coreUsers).set(updates).where(eq(coreUsers.id, data.id)).returning()
+    return user
+  },
 
-    deleteUser: async (id: number) => {
-        try {
-            const payload = { id };
-            const [res] = await sql`SELECT core.delete_user(${payload}::jsonb) as result`;
-            return res.result;
-        } catch (error: any) {
-            console.error('Error in deleteUser service:', error);
-            throw error;
-        }
-    }
-};
+  deleteUser: async (db: DB, id: number) => {
+    await db.delete(coreUsers).where(eq(coreUsers.id, id))
+    return { success: true, id }
+  },
+}
