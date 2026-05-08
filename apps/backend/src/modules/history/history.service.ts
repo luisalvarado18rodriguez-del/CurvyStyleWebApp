@@ -1,48 +1,33 @@
-import sql from "../../db/config";
+import type { DB } from '../../db/config'
+import * as schema from '../../db/schema'
+import { eq, sql } from 'drizzle-orm'
 
 export const historyService = {
-  getMovements: async () => {
-    try {
-      const rows = await sql`
-        SELECT 
-          sm.id,
-          sm.type,
-          sm.quantity,
-          COALESCE(sm.unit_price, pv.price) as price,
-          sm.notes,
-          sm.created_at as "createdAt",
-          p.name as "productName",
-          pv.size,
-          pv.sku,
-          (
-            SELECT json_agg(json_build_object('method', pm.name, 'amount', pay.amount))
-            FROM sales.payments pay
-            JOIN sales.payment_methods pm ON pay.method_id = pm.id
-            WHERE pay.order_id = sm.reference_id AND sm.type = 'SALE'
-          ) as payments,
-          COALESCE(u.full_name, 'Sistema') as "userName"
-        FROM inventory.stock_movements sm
-        JOIN inventory.product_variants pv ON sm.variant_id = pv.id
-        JOIN inventory.products p ON pv.product_id = p.id
-        LEFT JOIN core.users u ON sm.user_id = u.id
-        ORDER BY sm.created_at DESC
-        LIMIT 500
-      `;
-      
-      return rows;
-    } catch (error: any) {
-      // Si falla la BD, devolvemos un error descriptivo en lugar de lanzar excepción
-      console.error("HISTORY SERVICE CRITICAL ERROR:", error);
-      return [{
-        id: -1,
-        type: 'ERROR',
-        quantity: 0,
-        notes: `Error de BD: ${error.message}`,
-        createdAt: new Date().toISOString(),
-        productName: 'ERROR',
-        userName: 'Sistema',
-        size: '-'
-      }];
-    }
-  }
-};
+  getMovements: async (db: DB) => {
+    return db
+      .select({
+        id: schema.inventoryStockMovements.id,
+        type: schema.inventoryStockMovements.type,
+        quantity: schema.inventoryStockMovements.quantity,
+        price: schema.inventoryStockMovements.unitPrice,
+        notes: schema.inventoryStockMovements.notes,
+        createdAt: schema.inventoryStockMovements.createdAt,
+        productName: schema.inventoryProducts.name,
+        size: schema.inventoryProductVariants.size,
+        sku: schema.inventoryProductVariants.sku,
+        userName: sql<string>`COALESCE(${schema.coreUsers.fullName}, 'Sistema')`,
+      })
+      .from(schema.inventoryStockMovements)
+      .innerJoin(
+        schema.inventoryProductVariants,
+        eq(schema.inventoryStockMovements.variantId, schema.inventoryProductVariants.id)
+      )
+      .innerJoin(
+        schema.inventoryProducts,
+        eq(schema.inventoryProductVariants.productId, schema.inventoryProducts.id)
+      )
+      .leftJoin(schema.coreUsers, eq(schema.inventoryStockMovements.userId, schema.coreUsers.id))
+      .orderBy(sql`${schema.inventoryStockMovements.createdAt} DESC`)
+      .limit(500)
+  },
+}
