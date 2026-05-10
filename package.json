@@ -6,6 +6,8 @@
     "deploy": "vitest run && wrangler deploy",
     "test": "vitest",
     "test:run": "vitest run",
+    "lint": "prettier --check \"src/**/*.{ts,js}\"",
+    "format": "prettier --write \"src/**/*.{ts,js}\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply curvystyle --local",
     "db:migrate:prod": "wrangler d1 migrations apply curvystyle",
@@ -21,6 +23,7 @@
     "@cloudflare/vitest-pool-workers": "^0.8.0",
     "@cloudflare/workers-types": "^4.20250109.0",
     "drizzle-kit": "^0.30.0",
+    "prettier": "latest",
     "vitest": "^3.1.0",
     "wrangler": "4"
   }
