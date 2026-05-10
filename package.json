@@ -1,21 +1,27 @@
 {
-  "name": "curvystyle",
-  "private": true,
+  "name": "cs-api",
+  "version": "1.0.0",
   "scripts": {
-    "build": "turbo build",
-    "dev": "bun db:up && turbo dev --ui=tui",
-    "db:up": "docker-compose --env-file apps/backend/.env up -d",
-    "db:down": "docker-compose --env-file apps/backend/.env down",
-    "lint": "turbo lint",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\""
+    "dev": "wrangler dev",
+    "deploy": "vitest run && wrangler deploy",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply curvystyle --local",
+    "db:migrate:prod": "wrangler d1 migrations apply curvystyle",
+    "db:seed:local": "wrangler d1 execute curvystyle --local --file=./migrations/seed.sql",
+    "db:seed:prod": "wrangler d1 execute curvystyle --file=./migrations/seed.sql"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.44.0",
+    "hono": "^4.7.0",
+    "jose": "^5.9.6"
   },
   "devDependencies": {
-    "turbo": "latest",
-    "prettier": "latest"
-  },
-  "packageManager": "bun@1.1.0",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ]
+    "@cloudflare/vitest-pool-workers": "^0.8.0",
+    "@cloudflare/workers-types": "^4.20250109.0",
+    "drizzle-kit": "^0.30.0",
+    "vitest": "^3.1.0",
+    "wrangler": "4"
+  }
 }

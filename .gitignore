@@ -2,37 +2,26 @@
 node_modules
 .pnpm-store
 
-# apps and packages
-.turbo
-dist
-build
-.next
-out
-
-# bun
-bun.lockb
-.bun-build
-
-# environment
-.env
-.env.*
-.dev.vars
-apps/backend/.env
-apps/frontend/.env
-
 # logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# environment
+.env
+.env.*
+.dev.vars
+
+# wrangler
+.wrangler/
+dist/
+
 # IDEs
 .vscode/
 .idea/
 .DS_Store
 
-# wrangler
-.wrangler/
-
-# database data (local only)
-postgres_data/
+# Vitest
+reports/
+coverage/

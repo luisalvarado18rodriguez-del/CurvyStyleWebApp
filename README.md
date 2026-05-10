@@ -1,103 +1,63 @@
-# CurvyStyle POS — Monorepo
+# CurvyStyle API — Backend
 
-Sistema POS móvil para tienda de ropa, con arquitectura de monorepo **Turborepo + Bun**.
+API REST general para el sistema CurvyStyle POS, diseñada para conectar con clientes de PC y aplicaciones móviles.
 
 ## 🚀 Stack Tecnológico
 
-| Capa | Tecnología |
-|------|-----------|
-| **Monorepo** | [Turborepo](https://turbo.build/) + [Bun Workspaces](https://bun.sh/) |
-| **Backend API** | [ElysiaJS](https://elysiajs.com/) (Bun runtime) |
-| **App Móvil** | [Expo](https://expo.dev/) (React Native) — **Android** |
-| **Base de Datos** | [PostgreSQL 16](https://www.postgresql.org/) (SQL puro, sin ORM) |
-| **Contenedores** | [Docker Compose](https://docs.docker.com/compose/) |
-| **Bluetooth** | `react-native-bluetooth-escpos-printer` (ESC/POS, SPP Classic) |
+| Componente | Tecnología |
+|---|---|
+| **Runtime** | [Cloudflare Workers](https://workers.cloudflare.com/) |
+| **Framework** | [Hono 4.x](https://hono.dev/) |
+| **ORM** | [Drizzle ORM](https://orm.drizzle.team/) |
+| **Base de datos** | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite) |
+| **Almacenamiento** | [Cloudflare R2](https://developers.cloudflare.com/r2/) (Imágenes) |
+| **Autenticación** | JWT via `jose` |
 
 ## 📦 Estructura del Proyecto
 
 ```text
-curvystyle/
-├── apps/
-│   ├── backend/          # API REST con ElysiaJS (Puerto 3000)
-│   │   └── src/
-│   │       ├── modules/
-│   │       │   ├── core/       # Auth, Users
-│   │       │   ├── inventory/  # Productos y variantes
-│   │       │   ├── sales/      # POS / Ventas
-│   │       │   ├── finance/    # Turnos de caja / Arqueo ✅
-│   │       │   └── history/    # Movimientos de stock
-│   │       └── db/
-│   └── mobile/           # App Expo (React Native) — Android
-│       ├── app/
-│       │   ├── (auth)/   # Login
-│       │   └── (app)/    # POS, Inventario, Caja, Historial, Config
-│       ├── services/
-│       │   ├── api/      # Axios client + endpoints tipados
-│       │   └── printer/  # ESC/POS builder para CX58D 57mm
-│       ├── store/        # Zustand (auth, cart, bluetooth)
-│       └── constants/    # Design tokens (paleta CurvyStyle)
-├── docs/
-│   ├── db/               # Schemas SQL y funciones PostgreSQL
-│   └── context/          # TDR y brand identity
-└── docker-compose.yml
+src/
+├── index.ts                          # App Hono principal
+├── types/env.ts                      # interface Bindings (DB, R2, JWT_SECRET)
+├── db/
+│   ├── config.ts                     # Configuración de Drizzle
+│   └── schema.ts                     # Esquema de tablas D1
+├── core/                             # JWT, Password hashing (PBKDF2)
+└── modules/                          # Lógica de negocio (Inventory, Sales, etc.)
 ```
 
 ## 🛠️ Comandos de Desarrollo
 
-### Backend + Base de datos
 ```bash
-# Levantar PostgreSQL
-bun db:up
+# Instalar dependencias
+bun install
 
-# Iniciar solo el backend (watch mode)
-cd apps/backend && bun dev
-```
+# Desarrollo local (Wrangler)
+bun run dev
 
-### App Móvil
-```bash
-# Desarrollo (Expo Go en dispositivo físico)
-cd apps/mobile && bun dev
+# Desplegar a producción
+bun run deploy
 
-# Android directo
-cd apps/mobile && bun android
-```
+# Aplicar migraciones localmente
+bun run db:migrate:local
 
-### Todo el monorepo
-```bash
-bun dev
+# Sembrar datos (seed) localmente
+bun run db:seed:local
 ```
 
 ## 📡 API Endpoints
 
-| Módulo | Ruta | Descripción |
-|--------|------|-------------|
-| Auth | `POST /auth/login` | Login con JWT |
-| Users | `GET /users` | Gestión de usuarios |
-| Inventory | `GET /inventory` | Productos y variantes |
-| Sales | `POST /sales` | Procesar venta |
-| Finance | `POST /finance/sessions` | Abrir turno de caja |
-| Finance | `GET /finance/sessions/active` | Sesión activa |
-| Finance | `PATCH /finance/sessions/:id/close` | Cerrar turno |
-| Finance | `POST /finance/sessions/:id/transactions` | Ingreso/Egreso |
-| Finance | `POST /finance/reconciliations` | Arqueo diario |
+Consulta la documentación detallada en [docs/api.md](docs/api.md).
 
-## 🖨️ Impresora Bluetooth
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/auth/login` | Login, retorna JWT |
+| GET | `/inventory` | Listar productos y stock |
+| POST | `/sales` | Registrar venta |
+| POST | `/finance/sessions` | Abrir sesión de caja |
 
-- **Modelo**: JPSYSTEMS CX58D (57mm, ESC/POS)
-- **Conexión**: Bluetooth Classic (SPP)
-- **Ancho de impresión**: 48mm (~32 caracteres)
-- **Configuración**: desde la pantalla **Configuración → Impresora Bluetooth** en la app
+## 📖 Documentación Interna
 
-## 🔗 Puertos (Desarrollo)
-
-| Servicio | Puerto |
-|----------|--------|
-| **Backend API** | `localhost:3000` |
-| **Swagger UI** | `localhost:3000/swagger` |
-| **PostgreSQL** | `localhost:5432` |
-| **Expo Metro** | `localhost:8081` |
-
-## 📖 Documentación
-
-- `docs/context/` — TDR y Brand Identity de CurvyStyle
-- `docs/db/` — Schemas SQL y estándares de arquitectura de datos
+- `docs/api.md` — Documentación completa de endpoints.
+- `docs/backend-cloudflare-deployment.md` — Guía de despliegue y arquitectura.
+- `docs/archive/` — Historial de esquemas y requerimientos previos.
