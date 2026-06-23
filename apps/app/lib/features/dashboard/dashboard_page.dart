@@ -20,7 +20,7 @@ class DashboardPage extends StatelessWidget {
       _SaleRow('2024-03-24 12:45', '3', 'S/ 245.00', false),
     ];
 
-    return SingleChildScrollView(
+    return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,48 +38,52 @@ class DashboardPage extends StatelessWidget {
             'Bienvenido de nuevo, aquí tienes lo más relevante de hoy.',
             style: TextStyle(fontSize: 13, color: Colors.grey[500]),
           ),
-          const SizedBox(height: 24),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 1.5,
-            ),
-            itemCount: stats.length,
-            itemBuilder: (context, index) => _StatCard(stat: stats[index]),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              for (int i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(child: _StatCard(stat: stats[i])),
+              ],
+            ],
           ),
-          const SizedBox(height: 28),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Ventas Recientes',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+          const SizedBox(height: 16),
+          Expanded(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Ventas Recientes',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
                         ),
+                        TextButton(
+                          onPressed: () {},
+                          child: const Text('Ver todo'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _SalesHeader(),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: ListView(
+                        children: recentSales
+                            .map((sale) => _SalesRowWidget(sale: sale))
+                            .toList(),
                       ),
-                      TextButton(
-                        onPressed: () {},
-                        child: const Text('Ver todo'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _SalesHeader(),
-                  const Divider(height: 1),
-                  ...recentSales.map((sale) => _SalesRowWidget(sale: sale)),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
