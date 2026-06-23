@@ -6,7 +6,8 @@
     "apps/app"
   ],
   "scripts": {
-    "dev": "turbo run dev --ui tui",
+    "dev": "node scripts/dev.mjs",
+    "dev:turbo": "turbo run dev --ui tui",
     "dev:api": "turbo run dev --filter=cs-api",
     "build": "turbo run build",
     "test": "turbo run test:run",

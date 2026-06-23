@@ -2,7 +2,6 @@
   "name": "cs-api",
   "version": "1.0.0",
   "scripts": {
-    "predev": "bun ../../scripts/sync-env.mjs",
     "dev": "wrangler dev",
     "deploy": "vitest run && wrangler deploy",
     "test": "vitest",
