@@ -1,30 +1,19 @@
 {
-  "name": "cs-api",
-  "version": "1.0.0",
+  "name": "curvystyle",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "vitest run && wrangler deploy",
-    "test": "vitest",
-    "test:run": "vitest run",
-    "lint": "prettier --check \"src/**/*.{ts,js}\"",
-    "format": "prettier --write \"src/**/*.{ts,js}\"",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply curvystyle --local",
-    "db:migrate:prod": "wrangler d1 migrations apply curvystyle",
-    "db:seed:local": "wrangler d1 execute curvystyle --local --file=./migrations/seed.sql",
-    "db:seed:prod": "wrangler d1 execute curvystyle --file=./migrations/seed.sql"
-  },
-  "dependencies": {
-    "drizzle-orm": "^0.44.0",
-    "hono": "^4.7.0",
-    "jose": "^5.9.6"
-  },
-  "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.8.0",
-    "@cloudflare/workers-types": "^4.20250109.0",
-    "drizzle-kit": "^0.30.0",
-    "prettier": "latest",
-    "vitest": "^3.1.0",
-    "wrangler": "4"
+    "dev:api": "npm run dev --workspace=apps/api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev": "npm run dev:api & npm run dev:web",
+    "build:web": "npm run build --workspace=apps/web",
+    "test:api": "npm run test:run --workspace=apps/api",
+    "deploy:api": "npm run deploy --workspace=apps/api",
+    "db:migrate:local": "npm run db:migrate:local --workspace=apps/api",
+    "db:migrate:prod": "npm run db:migrate:prod --workspace=apps/api",
+    "db:seed:local": "npm run db:seed:local --workspace=apps/api"
   }
 }

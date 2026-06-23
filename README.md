@@ -1,63 +1,53 @@
-# CurvyStyle API — Backend
+# CurvyStyle — Monorepo
 
-API REST general para el sistema CurvyStyle POS, diseñada para conectar con clientes de PC y aplicaciones móviles.
+Sistema POS para CurvyStyle.
 
-## 🚀 Stack Tecnológico
+## Estructura
+
+```text
+apps/
+├── api/          # Backend — Hono + Cloudflare Workers + D1 + R2
+├── web/          # Frontend web — React + Vite + Ant Design
+└── app/          # App móvil/escritorio — Flutter (Android + Windows)
+docs/             # Documentación compartida
+```
+
+## Stack
 
 | Componente | Tecnología |
 |---|---|
-| **Runtime** | [Cloudflare Workers](https://workers.cloudflare.com/) |
-| **Framework** | [Hono 4.x](https://hono.dev/) |
-| **ORM** | [Drizzle ORM](https://orm.drizzle.team/) |
-| **Base de datos** | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite) |
-| **Almacenamiento** | [Cloudflare R2](https://developers.cloudflare.com/r2/) (Imágenes) |
-| **Autenticación** | JWT via `jose` |
+| **API** | Hono 4.x, Cloudflare Workers, D1, R2, Drizzle ORM |
+| **Web** | React 18, Vite 5, Ant Design, TypeScript |
+| **App** | Flutter 3.x, Dart (Android + Windows) |
+| **Auth** | JWT via `jose` |
 
-## 📦 Estructura del Proyecto
-
-```text
-src/
-├── index.ts                          # App Hono principal
-├── types/env.ts                      # interface Bindings (DB, R2, JWT_SECRET)
-├── db/
-│   ├── config.ts                     # Configuración de Drizzle
-│   └── schema.ts                     # Esquema de tablas D1
-├── core/                             # JWT, Password hashing (PBKDF2)
-└── modules/                          # Lógica de negocio (Inventory, Sales, etc.)
-```
-
-## 🛠️ Comandos de Desarrollo
+## Desarrollo
 
 ```bash
-# Instalar dependencias
-bun install
+# Instalar dependencias (API + Web)
+npm install
 
-# Desarrollo local (Wrangler)
-bun run dev
+# Levantar API (puerto 8787)
+npm run dev:api
 
-# Desplegar a producción
-bun run deploy
+# Levantar Web (puerto 5003, proxy a API)
+npm run dev:web
 
-# Aplicar migraciones localmente
-bun run db:migrate:local
+# Levantar ambos
+npm run dev
 
-# Sembrar datos (seed) localmente
-bun run db:seed:local
+# App Flutter
+cd apps/app && flutter run
 ```
 
-## 📡 API Endpoints
+## Base de datos
 
-Consulta la documentación detallada en [docs/api.md](docs/api.md).
+```bash
+npm run db:migrate:local    # Aplicar migraciones D1
+npm run db:seed:local       # Sembrar datos de prueba
+```
 
-| Método | Ruta | Descripción |
-|---|---|---|
-| POST | `/auth/login` | Login, retorna JWT |
-| GET | `/inventory` | Listar productos y stock |
-| POST | `/sales` | Registrar venta |
-| POST | `/finance/sessions` | Abrir sesión de caja |
+## Documentación
 
-## 📖 Documentación Interna
-
-- `docs/api.md` — Documentación completa de endpoints.
-- `docs/backend-cloudflare-deployment.md` — Guía de despliegue y arquitectura.
-- `docs/archive/` — Historial de esquemas y requerimientos previos.
+- [docs/api.md](docs/api.md) — Endpoints del API
+- [docs/backend-cloudflare-deployment.md](docs/backend-cloudflare-deployment.md) — Guía de despliegue
