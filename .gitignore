@@ -1,6 +1,7 @@
 # dependencies
 node_modules
 .pnpm-store
+package-lock.json
 
 # logs
 *.log
@@ -16,6 +17,9 @@ yarn-error.log*
 # wrangler
 .wrangler/
 dist/
+
+# turborepo
+.turbo/
 
 # IDEs
 .vscode/
