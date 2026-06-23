@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
@@ -87,20 +88,34 @@ class _UsersPageState extends State<UsersPage> {
   }
 
   void _openUserForm({User? user}) {
-    showModalBottomSheet(
+    showGeneralDialog(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => _UserFormSheet(
-        service: _service,
-        user: user,
-        onSaved: () {
-          Navigator.of(ctx).pop();
-          _fetchUsers();
-        },
-      ),
+      barrierDismissible: true,
+      barrierLabel: 'Cerrar formulario',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 250),
+      pageBuilder: (ctx, anim, secondAnim) {
+        return Align(
+          alignment: Alignment.centerRight,
+          child: _UserFormDrawer(
+            service: _service,
+            user: user,
+            onSaved: () {
+              Navigator.of(ctx).pop();
+              _fetchUsers();
+            },
+          ),
+        );
+      },
+      transitionBuilder: (ctx, anim, secondAnim, child) {
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+          child: child,
+        );
+      },
     );
   }
 
@@ -246,22 +261,22 @@ class _UsersPageState extends State<UsersPage> {
   }
 }
 
-class _UserFormSheet extends StatefulWidget {
+class _UserFormDrawer extends StatefulWidget {
   final UserService service;
   final User? user;
   final VoidCallback onSaved;
 
-  const _UserFormSheet({
+  const _UserFormDrawer({
     required this.service,
     this.user,
     required this.onSaved,
   });
 
   @override
-  State<_UserFormSheet> createState() => _UserFormSheetState();
+  State<_UserFormDrawer> createState() => _UserFormDrawerState();
 }
 
-class _UserFormSheetState extends State<_UserFormSheet> {
+class _UserFormDrawerState extends State<_UserFormDrawer> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -269,6 +284,10 @@ class _UserFormSheetState extends State<_UserFormSheet> {
   String _role = 'seller';
   bool _enable = true;
   bool _submitting = false;
+  bool _showPassword = false;
+  bool _saved = false;
+  bool _copied = false;
+  String? _errorMessage;
 
   bool get _isEditing => widget.user != null;
 
@@ -295,21 +314,27 @@ class _UserFormSheetState extends State<_UserFormSheet> {
     try {
       final pwd = await widget.service.generatePassword();
       _passwordController.text = pwd;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Contraseña autogenerada')),
-        );
-      }
+      if (mounted) setState(() => _showPassword = true);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Error al generar contraseña')),
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Text('Error al generar contraseña'),
+              ],
+            ),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
   }
 
   Future<void> _submit() async {
+    setState(() => _errorMessage = null);
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _submitting = true);
@@ -329,16 +354,30 @@ class _UserFormSheetState extends State<_UserFormSheet> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_isEditing ? 'Usuario actualizado' : 'Usuario creado')),
-        );
-        widget.onSaved();
+        if (_isEditing) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                  SizedBox(width: 8),
+                  Text('Usuario actualizado'),
+                ],
+              ),
+              backgroundColor: AppColors.success,
+            ),
+          );
+          widget.onSaved();
+        } else {
+          setState(() {
+            _saved = true;
+            _showPassword = true;
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        setState(() => _errorMessage = e.toString());
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -347,127 +386,364 @@ class _UserFormSheetState extends State<_UserFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final drawerWidth = screenWidth < 500
+        ? screenWidth * 0.9
+        : (screenWidth < 1200 ? 480.0 : 540.0);
+
+    return Material(
+      elevation: 16,
+      shadowColor: Colors.black26,
+      borderRadius: const BorderRadius.only(
+        topLeft: Radius.circular(20),
+        bottomLeft: Radius.circular(20),
       ),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        width: drawerWidth,
+        height: double.infinity,
+        color: Colors.white,
+        child: Form(
+          key: _formKey,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+              // --- Header ---
+              Container(
+                padding: const EdgeInsets.fromLTRB(28, 24, 16, 24),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.04),
+                  border: Border(bottom: BorderSide(color: AppColors.primary.withValues(alpha: 0.1))),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                _isEditing ? 'Editar Empleado' : 'Registrar Empleado',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre Completo',
-                  prefixIcon: Icon(Icons.person_outline),
-                ),
-                validator: (v) => v == null || v.isEmpty ? 'Ingresa el nombre' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Correo Electrónico',
-                  prefixIcon: Icon(Icons.email_outlined),
-                ),
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'Ingresa un correo';
-                  if (!v.contains('@')) return 'Ingresa un correo válido';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _role,
-                decoration: const InputDecoration(labelText: 'Rol'),
-                items: const [
-                  DropdownMenuItem(value: 'admin', child: Text('Administrador')),
-                  DropdownMenuItem(value: 'seller', child: Text('Vendedor')),
-                ],
-                onChanged: (val) => _role = val ?? 'seller',
-              ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                title: const Text('Acceso al Sistema'),
-                subtitle: Text(_enable ? 'ACTIVO' : 'INACTIVO'),
-                value: _enable,
-                onChanged: (val) => setState(() => _enable = val),
-                activeThumbColor: AppColors.primary,
-                contentPadding: EdgeInsets.zero,
-              ),
-              if (!_isEditing) ...[
-                const SizedBox(height: 8),
-                Row(
+                child: Row(
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _passwordController,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Contraseña Temporal',
-                          prefixIcon: Icon(Icons.lock_outline),
-                        ),
-                        validator: (v) => v == null || v.isEmpty ? 'Asigna una contraseña' : null,
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        _isEditing ? Icons.edit_outlined : Icons.person_add_outlined,
+                        color: AppColors.primary,
+                        size: 22,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: _generatePassword,
-                      child: const Text('Generar'),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isEditing ? 'Editar Empleado' : 'Nuevo Empleado',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _isEditing
+                                ? 'Modifica los datos del empleado'
+                                : 'Completa los datos para registrar',
+                            style: TextStyle(fontSize: 13, color: Colors.grey[500]),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Cerrar',
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
-              ],
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Cancelar'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _submitting ? null : _submit,
-                      child: _submitting
-                          ? const SizedBox(
-                              width: 20, height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : Text(_isEditing ? 'Actualizar' : 'Crear Usuario'),
-                    ),
-                  ),
-                ],
               ),
-              const SizedBox(height: 16),
+
+              // --- Body ---
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_errorMessage != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.error.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _errorMessage!,
+                                  style: const TextStyle(fontSize: 13, color: AppColors.error),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => setState(() => _errorMessage = null),
+                                child: const Icon(Icons.close, size: 18, color: AppColors.error),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+
+                      _SectionLabel(label: 'INFORMACIÓN PERSONAL'),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _nameController,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Nombre Completo',
+                          prefixIcon: Icon(Icons.person_outline),
+                        ),
+                        validator: (v) => v == null || v.trim().isEmpty ? 'Ingresa el nombre' : null,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Correo Electrónico',
+                          prefixIcon: Icon(Icons.email_outlined),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Ingresa un correo';
+                          if (!v.contains('@')) return 'Ingresa un correo válido';
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 28),
+                      _SectionLabel(label: 'ROL Y ACCESO'),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _role,
+                        decoration: const InputDecoration(
+                          labelText: 'Rol',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'admin', child: Text('Administrador')),
+                          DropdownMenuItem(value: 'seller', child: Text('Vendedor')),
+                        ],
+                        onChanged: (val) => _role = val ?? 'seller',
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _enable
+                                ? AppColors.success.withValues(alpha: 0.3)
+                                : AppColors.error.withValues(alpha: 0.3),
+                          ),
+                          color: _enable
+                              ? AppColors.success.withValues(alpha: 0.04)
+                              : AppColors.error.withValues(alpha: 0.04),
+                        ),
+                        child: SwitchListTile(
+                          title: const Text('Acceso al Sistema', style: TextStyle(fontWeight: FontWeight.w500)),
+                          subtitle: Text(
+                            _enable ? 'ACTIVO' : 'INACTIVO',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _enable ? AppColors.success : AppColors.error,
+                            ),
+                          ),
+                          value: _enable,
+                          onChanged: (val) => setState(() => _enable = val),
+                          activeThumbColor: AppColors.success,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+
+                      if (!_isEditing) ...[
+                        const SizedBox(height: 28),
+                        _SectionLabel(label: 'SEGURIDAD'),
+                        const SizedBox(height: 12),
+                        if (_saved) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.success.withValues(alpha: 0.25)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(Icons.check_circle, color: AppColors.success, size: 20),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Empleado creado exitosamente',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.success,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Copia la contraseña antes de cerrar. No podrás verla después.',
+                                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.key, size: 18, color: AppColors.primary),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: SelectableText(
+                                          _passwordController.text,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            fontFamily: 'monospace',
+                                            letterSpacing: 1,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      FilledButton.tonalIcon(
+                                        onPressed: () {
+                                          Clipboard.setData(ClipboardData(text: _passwordController.text));
+                                          setState(() => _copied = true);
+                                        },
+                                        icon: Icon(
+                                          _copied ? Icons.check : Icons.copy,
+                                          size: 18,
+                                        ),
+                                        label: Text(_copied ? 'Copiado' : 'Copiar'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ] else
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: !_showPassword,
+                            decoration: InputDecoration(
+                              labelText: 'Contraseña Temporal',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(
+                                      _showPassword ? Icons.visibility_off : Icons.visibility,
+                                      size: 20,
+                                    ),
+                                    tooltip: _showPassword ? 'Ocultar' : 'Mostrar',
+                                    onPressed: () => setState(() => _showPassword = !_showPassword),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 4),
+                                    child: TextButton(
+                                      onPressed: _generatePassword,
+                                      child: const Text('Generar', style: TextStyle(fontSize: 13)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            validator: (v) => v == null || v.isEmpty ? 'Asigna una contraseña' : null,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
+              // --- Footer ---
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.02),
+                  border: Border(top: BorderSide(color: AppColors.primary.withValues(alpha: 0.1))),
+                ),
+                child: _saved
+                    ? SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            widget.onSaved();
+                          },
+                          icon: const Icon(Icons.close),
+                          label: const Text('Cerrar'),
+                        ),
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+                              child: const Text('Cancelar'),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            flex: 2,
+                            child: FilledButton.icon(
+                              onPressed: _submitting ? null : _submit,
+                              icon: _submitting
+                                  ? const SizedBox(
+                                      width: 18, height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : Icon(_isEditing ? Icons.save_outlined : Icons.person_add),
+                              label: Text(_isEditing ? 'Guardar Cambios' : 'Crear Empleado'),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String label;
+  const _SectionLabel({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: Colors.grey[400],
+        letterSpacing: 1,
       ),
     );
   }
