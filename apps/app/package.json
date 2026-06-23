@@ -1,0 +1,7 @@
+{
+  "name": "cs-app",
+  "private": true,
+  "scripts": {
+    "dev": "flutter run -d edge --web-port 3001"
+  }
+}

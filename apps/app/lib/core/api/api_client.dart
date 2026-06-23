@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
   final String baseUrl;
@@ -7,20 +8,31 @@ class ApiClient {
 
   ApiClient({required this.baseUrl});
 
-  void setToken(String token) {
-    _token = token;
+  Future<void> loadToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    _token = prefs.getString('cs_token');
   }
 
-  void clearToken() {
-    _token = null;
+  Future<void> setToken(String token) async {
+    _token = token;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('cs_token', token);
   }
+
+  Future<void> clearToken() async {
+    _token = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('cs_token');
+  }
+
+  String? get token => _token;
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         if (_token != null) 'Authorization': 'Bearer $_token',
       };
 
-  Future<Map<String, dynamic>> get(String path) async {
+  Future<dynamic> get(String path) async {
     final response = await http.get(
       Uri.parse('$baseUrl$path'),
       headers: _headers,
@@ -28,7 +40,7 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  Future<Map<String, dynamic>> post(
+  Future<dynamic> post(
     String path, {
     Map<String, dynamic>? body,
   }) async {
@@ -40,7 +52,7 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  Future<Map<String, dynamic>> put(
+  Future<dynamic> put(
     String path, {
     Map<String, dynamic>? body,
   }) async {
@@ -52,7 +64,7 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  Future<Map<String, dynamic>> delete(String path) async {
+  Future<dynamic> delete(String path) async {
     final response = await http.delete(
       Uri.parse('$baseUrl$path'),
       headers: _headers,
@@ -60,18 +72,21 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  Map<String, dynamic> _handleResponse(http.Response response) {
+  dynamic _handleResponse(http.Response response) {
     if (response.statusCode == 401) {
       clearToken();
       throw ApiException('No autorizado', 401);
     }
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+    final body = jsonDecode(response.body);
+
     if (response.statusCode >= 400) {
-      throw ApiException(
-        body['message'] as String? ?? 'Error desconocido',
-        response.statusCode,
-      );
+      final message = body is Map
+          ? (body['message'] as String? ?? body['error'] as String? ?? 'Error desconocido')
+          : 'Error desconocido';
+      throw ApiException(message, response.statusCode);
     }
+
     return body;
   }
 }
