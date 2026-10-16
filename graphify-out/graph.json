@@ -519,18 +519,6 @@
       "source_location": "L29"
     },
     {
-      "id": "scripts_dev_killtree",
-      "label": "killTree()",
-      "_callable": true,
-      "_origin": "ast",
-      "community": 16,
-      "community_name": "dev.mjs",
-      "file_type": "code",
-      "norm_label": "killtree()",
-      "source_file": "scripts/dev.mjs",
-      "source_location": "L15"
-    },
-    {
       "id": "apps_web_src_modules_pos_pages_pospage_pospage",
       "label": "POSPage()",
       "_callable": true,
@@ -1932,48 +1920,132 @@
       "source_location": "L1"
     },
     {
-      "id": "scripts_dev",
-      "label": "dev.mjs",
+      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres",
+      "label": "0001-bun-elysia-postgres.md",
       "_origin": "ast",
       "community": 16,
-      "community_name": "dev.mjs",
-      "file_type": "code",
-      "norm_label": "dev.mjs",
-      "source_file": "scripts/dev.mjs",
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "frontmatter": {
+        "sidebar_position": 1,
+        "title": "0001 \u00b7 Bun, Elysia y PostgreSQL en una VPS"
+      },
+      "node_kind": "page",
+      "norm_label": "0001-bun-elysia-postgres.md",
+      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
       "source_location": "L1"
     },
     {
-      "id": "scripts_dev_dirname",
-      "label": "__dirname",
+      "id": "docs_arquitectura_decisiones_0002_r2_api_s3",
+      "label": "0002-r2-api-s3.md",
       "_origin": "ast",
       "community": 16,
-      "community_name": "dev.mjs",
-      "file_type": "code",
-      "norm_label": "__dirname",
-      "source_file": "scripts/dev.mjs",
-      "source_location": "L5"
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "frontmatter": {
+        "sidebar_position": 2,
+        "title": "0002 \u00b7 Im\u00e1genes en R2 por la API S3"
+      },
+      "node_kind": "page",
+      "norm_label": "0002-r2-api-s3.md",
+      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "source_location": "L1"
     },
     {
-      "id": "scripts_dev_root",
-      "label": "root",
+      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_adr_0001_bun_elysia_y_postgresql_en_una_vps",
+      "label": "ADR 0001 \u2014 Bun, Elysia y PostgreSQL en una VPS",
       "_origin": "ast",
       "community": 16,
-      "community_name": "dev.mjs",
-      "file_type": "code",
-      "norm_label": "root",
-      "source_file": "scripts/dev.mjs",
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "adr 0001 \u2014 bun, elysia y postgresql en una vps",
+      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
       "source_location": "L6"
     },
     {
-      "id": "scripts_dev_turbo",
-      "label": "turbo",
+      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_consecuencias",
+      "label": "Consecuencias",
       "_origin": "ast",
       "community": 16,
-      "community_name": "dev.mjs",
-      "file_type": "code",
-      "norm_label": "turbo",
-      "source_file": "scripts/dev.mjs",
-      "source_location": "L9"
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "consecuencias",
+      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
+      "source_location": "L27"
+    },
+    {
+      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_contexto",
+      "label": "Contexto",
+      "_origin": "ast",
+      "community": 16,
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "contexto",
+      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
+      "source_location": "L10"
+    },
+    {
+      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_decisi\u00f3n",
+      "label": "Decisi\u00f3n",
+      "_origin": "ast",
+      "community": 16,
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "decision",
+      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
+      "source_location": "L19"
+    },
+    {
+      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_adr_0002_im\u00e1genes_en_cloudflare_r2_por_la_api_s3",
+      "label": "ADR 0002 \u2014 Im\u00e1genes en Cloudflare R2 por la API S3",
+      "_origin": "ast",
+      "community": 16,
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "adr 0002 \u2014 imagenes en cloudflare r2 por la api s3",
+      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "source_location": "L6"
+    },
+    {
+      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_consecuencias",
+      "label": "Consecuencias",
+      "_origin": "ast",
+      "community": 16,
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "consecuencias",
+      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "source_location": "L20"
+    },
+    {
+      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_contexto",
+      "label": "Contexto",
+      "_origin": "ast",
+      "community": 16,
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "contexto",
+      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "source_location": "L10"
+    },
+    {
+      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_decisi\u00f3n",
+      "label": "Decisi\u00f3n",
+      "_origin": "ast",
+      "community": 16,
+      "community_name": "0001-bun-elysia-postgres.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "decision",
+      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "source_location": "L14"
     },
     {
       "id": "claude",
@@ -2725,88 +2797,133 @@
       "source_location": "L6"
     },
     {
-      "id": "docs_arquitectura_autenticacion_y_sesiones_autenticaci\u00f3n_y_sesiones",
-      "label": "Autenticaci\u00f3n y sesiones",
+      "id": "docs_intro",
+      "label": "intro.md",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Autenticaci\u00f3n y sesiones",
+      "community_name": "intro.md",
       "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "autenticacion y sesiones",
-      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
-      "source_location": "L6"
+      "frontmatter": {
+        "slug": "/",
+        "sidebar_position": 1,
+        "title": "Introducci\u00f3n"
+      },
+      "node_kind": "page",
+      "norm_label": "intro.md",
+      "source_file": "docs/intro.md",
+      "source_location": "L1"
     },
     {
-      "id": "docs_arquitectura_autenticacion_y_sesiones_cliente_web",
-      "label": "Cliente web",
+      "id": "docs_guias_vendedor",
+      "label": "vendedor.md",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Autenticaci\u00f3n y sesiones",
+      "community_name": "intro.md",
       "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "cliente web",
-      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
-      "source_location": "L41"
+      "frontmatter": {
+        "sidebar_position": 1,
+        "title": "Gu\u00eda del vendedor"
+      },
+      "node_kind": "page",
+      "norm_label": "vendedor.md",
+      "source_file": "docs/guias/vendedor.md",
+      "source_location": "L1"
     },
     {
-      "id": "docs_arquitectura_autenticacion_y_sesiones_flujos",
-      "label": "Flujos",
+      "id": "docs_negocio_vision",
+      "label": "vision.md",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Autenticaci\u00f3n y sesiones",
+      "community_name": "intro.md",
       "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "flujos",
-      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
-      "source_location": "L19"
+      "frontmatter": {
+        "sidebar_position": 1,
+        "title": "Visi\u00f3n del negocio"
+      },
+      "node_kind": "page",
+      "norm_label": "vision.md",
+      "source_file": "docs/negocio/vision.md",
+      "source_location": "L1"
     },
     {
-      "id": "docs_arquitectura_autenticacion_y_sesiones_l\u00edmite_de_intentos",
-      "label": "L\u00edmite de intentos",
+      "id": "docs_guias_administrador",
+      "label": "administrador.md",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Autenticaci\u00f3n y sesiones",
+      "community_name": "intro.md",
       "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "limite de intentos",
-      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
-      "source_location": "L33"
+      "frontmatter": {
+        "sidebar_position": 2,
+        "title": "Gu\u00eda del administrador"
+      },
+      "node_kind": "page",
+      "norm_label": "administrador.md",
+      "source_file": "docs/guias/administrador.md",
+      "source_location": "L1"
     },
     {
-      "id": "docs_arquitectura_autenticacion_y_sesiones_permisos",
-      "label": "Permisos",
+      "id": "docs_negocio_sedes",
+      "label": "sedes.md",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Autenticaci\u00f3n y sesiones",
+      "community_name": "intro.md",
       "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "permisos",
-      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
-      "source_location": "L45"
+      "frontmatter": {
+        "sidebar_position": 2,
+        "title": "Sedes"
+      },
+      "node_kind": "page",
+      "norm_label": "sedes.md",
+      "source_file": "docs/negocio/sedes.md",
+      "source_location": "L1"
     },
     {
-      "id": "docs_arquitectura_autenticacion_y_sesiones_resumen",
-      "label": "Resumen",
+      "id": "docs_negocio_procesos",
+      "label": "procesos.md",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Autenticaci\u00f3n y sesiones",
+      "community_name": "intro.md",
       "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "resumen",
-      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
-      "source_location": "L8"
+      "frontmatter": {
+        "sidebar_position": 3,
+        "title": "Procesos"
+      },
+      "node_kind": "page",
+      "norm_label": "procesos.md",
+      "source_file": "docs/negocio/procesos.md",
+      "source_location": "L1"
     },
     {
-      "id": "docs_arquitectura_autenticacion_y_sesiones_revocaci\u00f3n",
-      "label": "Revocaci\u00f3n",
+      "id": "docs_arquitectura_decisiones_0004_multisede",
+      "label": "0004-multisede.md",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Autenticaci\u00f3n y sesiones",
+      "community_name": "intro.md",
       "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "revocacion",
-      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
-      "source_location": "L29"
+      "frontmatter": {
+        "sidebar_position": 4,
+        "title": "0004 \u00b7 Multi-sede: cat\u00e1logo \u00fanico, stock por sede"
+      },
+      "node_kind": "page",
+      "norm_label": "0004-multisede.md",
+      "source_file": "docs/arquitectura/decisiones/0004-multisede.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_arquitectura_plan_multisede",
+      "label": "plan-multisede.md",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "intro.md",
+      "file_type": "document",
+      "frontmatter": {
+        "sidebar_position": 4,
+        "title": "Plan t\u00e9cnico multi-sede"
+      },
+      "node_kind": "page",
+      "norm_label": "plan-multisede.md",
+      "source_file": "docs/arquitectura/plan-multisede.md",
+      "source_location": "L1"
     },
     {
       "id": "apps_web_src_vite_env_d",
@@ -2937,108 +3054,11 @@
       "source_location": "L16"
     },
     {
-      "id": "docs_intro",
-      "label": "intro.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "slug": "/",
-        "sidebar_position": 1,
-        "title": "Introducci\u00f3n"
-      },
-      "node_kind": "page",
-      "norm_label": "intro.md",
-      "source_file": "docs/intro.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres",
-      "label": "0001-bun-elysia-postgres.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 1,
-        "title": "0001 \u00b7 Bun, Elysia y PostgreSQL en una VPS"
-      },
-      "node_kind": "page",
-      "norm_label": "0001-bun-elysia-postgres.md",
-      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_operacion_despliegue",
-      "label": "despliegue.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 1,
-        "title": "Despliegue del backend"
-      },
-      "node_kind": "page",
-      "norm_label": "despliegue.md",
-      "source_file": "docs/operacion/despliegue.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_guias_vendedor",
-      "label": "vendedor.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 1,
-        "title": "Gu\u00eda del vendedor"
-      },
-      "node_kind": "page",
-      "norm_label": "vendedor.md",
-      "source_file": "docs/guias/vendedor.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_api_referencia",
-      "label": "referencia.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 1,
-        "title": "Referencia de la API"
-      },
-      "node_kind": "page",
-      "norm_label": "referencia.md",
-      "source_file": "docs/api/referencia.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_negocio_vision",
-      "label": "vision.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 1,
-        "title": "Visi\u00f3n del negocio"
-      },
-      "node_kind": "page",
-      "norm_label": "vision.md",
-      "source_file": "docs/negocio/vision.md",
-      "source_location": "L1"
-    },
-    {
       "id": "docs_arquitectura_vision_general",
       "label": "vision-general.md",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "frontmatter": {
         "sidebar_position": 1,
@@ -3050,43 +3070,11 @@
       "source_location": "L1"
     },
     {
-      "id": "docs_arquitectura_decisiones_0002_r2_api_s3",
-      "label": "0002-r2-api-s3.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 2,
-        "title": "0002 \u00b7 Im\u00e1genes en R2 por la API S3"
-      },
-      "node_kind": "page",
-      "norm_label": "0002-r2-api-s3.md",
-      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_guias_administrador",
-      "label": "administrador.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 2,
-        "title": "Gu\u00eda del administrador"
-      },
-      "node_kind": "page",
-      "norm_label": "administrador.md",
-      "source_file": "docs/guias/administrador.md",
-      "source_location": "L1"
-    },
-    {
       "id": "docs_arquitectura_modelo_de_datos",
       "label": "modelo-de-datos.md",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "frontmatter": {
         "sidebar_position": 2,
@@ -3098,19 +3086,19 @@
       "source_location": "L1"
     },
     {
-      "id": "docs_negocio_sedes",
-      "label": "sedes.md",
+      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh",
+      "label": "0003-sesiones-con-refresh.md",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "frontmatter": {
-        "sidebar_position": 2,
-        "title": "Sedes"
+        "sidebar_position": 3,
+        "title": "0003 \u00b7 Sesiones de servidor con refresh tokens"
       },
       "node_kind": "page",
-      "norm_label": "sedes.md",
-      "source_file": "docs/negocio/sedes.md",
+      "norm_label": "0003-sesiones-con-refresh.md",
+      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
       "source_location": "L1"
     },
     {
@@ -3118,7 +3106,7 @@
       "label": "autenticacion-y-sesiones.md",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "frontmatter": {
         "sidebar_position": 3,
@@ -3130,159 +3118,135 @@
       "source_location": "L1"
     },
     {
-      "id": "docs_negocio_procesos",
-      "label": "procesos.md",
+      "id": "docs_arquitectura_autenticacion_y_sesiones_autenticaci\u00f3n_y_sesiones",
+      "label": "Autenticaci\u00f3n y sesiones",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 3,
-        "title": "Procesos"
-      },
-      "node_kind": "page",
-      "norm_label": "procesos.md",
-      "source_file": "docs/negocio/procesos.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_arquitectura_decisiones_0004_multisede",
-      "label": "0004-multisede.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 4,
-        "title": "0004 \u00b7 Multi-sede: cat\u00e1logo \u00fanico, stock por sede"
-      },
-      "node_kind": "page",
-      "norm_label": "0004-multisede.md",
-      "source_file": "docs/arquitectura/decisiones/0004-multisede.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_arquitectura_plan_multisede",
-      "label": "plan-multisede.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 4,
-        "title": "Plan t\u00e9cnico multi-sede"
-      },
-      "node_kind": "page",
-      "norm_label": "plan-multisede.md",
-      "source_file": "docs/arquitectura/plan-multisede.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "apps_api_readme",
-      "label": "api/README.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "page",
-      "norm_label": "api/readme.md",
-      "source_file": "apps/api/README.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_adr_0001_bun_elysia_y_postgresql_en_una_vps",
-      "label": "ADR 0001 \u2014 Bun, Elysia y PostgreSQL en una VPS",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "adr 0001 \u2014 bun, elysia y postgresql en una vps",
-      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
+      "norm_label": "autenticacion y sesiones",
+      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
       "source_location": "L6"
     },
     {
-      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_consecuencias",
-      "label": "Consecuencias",
+      "id": "docs_arquitectura_autenticacion_y_sesiones_cliente_web",
+      "label": "Cliente web",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "consecuencias",
-      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
-      "source_location": "L27"
+      "norm_label": "cliente web",
+      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
+      "source_location": "L41"
     },
     {
-      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_contexto",
-      "label": "Contexto",
+      "id": "docs_arquitectura_autenticacion_y_sesiones_flujos",
+      "label": "Flujos",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "contexto",
-      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
-      "source_location": "L10"
-    },
-    {
-      "id": "docs_arquitectura_decisiones_0001_bun_elysia_postgres_decisi\u00f3n",
-      "label": "Decisi\u00f3n",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "decision",
-      "source_file": "docs/arquitectura/decisiones/0001-bun-elysia-postgres.md",
+      "norm_label": "flujos",
+      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
       "source_location": "L19"
     },
     {
-      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_adr_0002_im\u00e1genes_en_cloudflare_r2_por_la_api_s3",
-      "label": "ADR 0002 \u2014 Im\u00e1genes en Cloudflare R2 por la API S3",
+      "id": "docs_arquitectura_autenticacion_y_sesiones_l\u00edmite_de_intentos",
+      "label": "L\u00edmite de intentos",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "adr 0002 \u2014 imagenes en cloudflare r2 por la api s3",
-      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "norm_label": "limite de intentos",
+      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
+      "source_location": "L33"
+    },
+    {
+      "id": "docs_arquitectura_autenticacion_y_sesiones_permisos",
+      "label": "Permisos",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "Autenticaci\u00f3n y sesiones",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "permisos",
+      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
+      "source_location": "L45"
+    },
+    {
+      "id": "docs_arquitectura_autenticacion_y_sesiones_resumen",
+      "label": "Resumen",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "Autenticaci\u00f3n y sesiones",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "resumen",
+      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
+      "source_location": "L8"
+    },
+    {
+      "id": "docs_arquitectura_autenticacion_y_sesiones_revocaci\u00f3n",
+      "label": "Revocaci\u00f3n",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "Autenticaci\u00f3n y sesiones",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "revocacion",
+      "source_file": "docs/arquitectura/autenticacion-y-sesiones.md",
+      "source_location": "L29"
+    },
+    {
+      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_adr_0003_sesiones_de_servidor_con_access_y_refresh_tokens",
+      "label": "ADR 0003 \u2014 Sesiones de servidor con access y refresh tokens",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "Autenticaci\u00f3n y sesiones",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "adr 0003 \u2014 sesiones de servidor con access y refresh tokens",
+      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
       "source_location": "L6"
     },
     {
-      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_consecuencias",
+      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_consecuencias",
       "label": "Consecuencias",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "consecuencias",
-      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
-      "source_location": "L20"
+      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
+      "source_location": "L24"
     },
     {
-      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_contexto",
+      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_contexto",
       "label": "Contexto",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "contexto",
-      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
       "source_location": "L10"
     },
     {
-      "id": "docs_arquitectura_decisiones_0002_r2_api_s3_decisi\u00f3n",
+      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_decisi\u00f3n",
       "label": "Decisi\u00f3n",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "decision",
-      "source_file": "docs/arquitectura/decisiones/0002-r2-api-s3.md",
+      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
       "source_location": "L14"
     },
     {
@@ -3290,7 +3254,7 @@
       "label": "Caja (`finance_*`)",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "caja (`finance_*`)",
@@ -3302,7 +3266,7 @@
       "label": "Inventario (`inventory_*`)",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "inventario (`inventory_*`)",
@@ -3314,7 +3278,7 @@
       "label": "Modelo de datos",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "modelo de datos",
@@ -3326,7 +3290,7 @@
       "label": "Notas de dise\u00f1o",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "notas de diseno",
@@ -3338,7 +3302,7 @@
       "label": "N\u00facleo (`core_*`)",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "nucleo (`core_*`)",
@@ -3350,7 +3314,7 @@
       "label": "Relaciones",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "relaciones",
@@ -3362,7 +3326,7 @@
       "label": "Ventas (`sales_*`)",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "ventas (`sales_*`)",
@@ -3374,7 +3338,7 @@
       "label": "Componentes",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "componentes",
@@ -3386,7 +3350,7 @@
       "label": "Estructura de la API",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "estructura de la api",
@@ -3398,7 +3362,7 @@
       "label": "Principios",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "principios",
@@ -3410,192 +3374,12 @@
       "label": "Visi\u00f3n general de la arquitectura",
       "_origin": "ast",
       "community": 3,
-      "community_name": "intro.md",
+      "community_name": "Autenticaci\u00f3n y sesiones",
       "file_type": "document",
       "node_kind": "heading",
       "norm_label": "vision general de la arquitectura",
       "source_file": "docs/arquitectura/vision-general.md",
       "source_location": "L6"
-    },
-    {
-      "id": "docs_guias_administrador_ajustar_stock",
-      "label": "Ajustar stock",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "ajustar stock",
-      "source_file": "docs/guias/administrador.md",
-      "source_location": "L39"
-    },
-    {
-      "id": "docs_guias_administrador_con_sedes",
-      "label": "Con sedes",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "con sedes",
-      "source_file": "docs/guias/administrador.md",
-      "source_location": "L55"
-    },
-    {
-      "id": "docs_guias_administrador_gestionar_usuarios",
-      "label": "Gestionar usuarios",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "gestionar usuarios",
-      "source_file": "docs/guias/administrador.md",
-      "source_location": "L10"
-    },
-    {
-      "id": "docs_guias_administrador_gu\u00eda_del_administrador",
-      "label": "Gu\u00eda del administrador",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "guia del administrador",
-      "source_file": "docs/guias/administrador.md",
-      "source_location": "L6"
-    },
-    {
-      "id": "docs_guias_administrador_mantener_el_cat\u00e1logo",
-      "label": "Mantener el cat\u00e1logo",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "mantener el catalogo",
-      "source_file": "docs/guias/administrador.md",
-      "source_location": "L30"
-    },
-    {
-      "id": "docs_guias_administrador_revisar_la_actividad",
-      "label": "Revisar la actividad",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "revisar la actividad",
-      "source_file": "docs/guias/administrador.md",
-      "source_location": "L49"
-    },
-    {
-      "id": "docs_intro_curvystyle_pos",
-      "label": "CurvyStyle POS",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "curvystyle pos",
-      "source_file": "docs/intro.md",
-      "source_location": "L7"
-    },
-    {
-      "id": "docs_intro_c\u00f3mo_est\u00e1_organizada",
-      "label": "C\u00f3mo est\u00e1 organizada",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "como esta organizada",
-      "source_file": "docs/intro.md",
-      "source_location": "L13"
-    },
-    {
-      "id": "docs_intro_estado_del_producto",
-      "label": "Estado del producto",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "estado del producto",
-      "source_file": "docs/intro.md",
-      "source_location": "L23"
-    },
-    {
-      "id": "docs_negocio_vision_qui\u00e9n_usa_el_sistema",
-      "label": "Qui\u00e9n usa el sistema",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "quien usa el sistema",
-      "source_file": "docs/negocio/vision.md",
-      "source_location": "L28"
-    },
-    {
-      "id": "docs_negocio_vision_qu\u00e9_no_cambi\u00f3",
-      "label": "Qu\u00e9 no cambi\u00f3",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "que no cambio",
-      "source_file": "docs/negocio/vision.md",
-      "source_location": "L18"
-    },
-    {
-      "id": "docs_negocio_vision_qu\u00e9_problema_resuelve",
-      "label": "Qu\u00e9 problema resuelve",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "que problema resuelve",
-      "source_file": "docs/negocio/vision.md",
-      "source_location": "L8"
-    },
-    {
-      "id": "docs_negocio_vision_qu\u00e9_s\u00ed_cambi\u00f3",
-      "label": "Qu\u00e9 s\u00ed cambi\u00f3",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "que si cambio",
-      "source_file": "docs/negocio/vision.md",
-      "source_location": "L22"
-    },
-    {
-      "id": "docs_negocio_vision_visi\u00f3n_del_negocio",
-      "label": "Visi\u00f3n del negocio",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "heading",
-      "norm_label": "vision del negocio",
-      "source_file": "docs/negocio/vision.md",
-      "source_location": "L6"
-    },
-    {
-      "id": "readme",
-      "label": "README.md",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "intro.md",
-      "file_type": "document",
-      "node_kind": "page",
-      "norm_label": "readme.md",
-      "source_file": "README.md",
-      "source_location": "L1"
     },
     {
       "id": "docs_guias_vendedor_caja",
@@ -3791,7 +3575,7 @@
       "node_kind": "heading",
       "norm_label": "documentacion",
       "source_file": "README.md",
-      "source_location": "L73"
+      "source_location": "L75"
     },
     {
       "id": "readme_estructura",
@@ -3815,7 +3599,7 @@
       "node_kind": "heading",
       "norm_label": "flujo de trabajo en equipo",
       "source_file": "README.md",
-      "source_location": "L66"
+      "source_location": "L68"
     },
     {
       "id": "readme_puesta_en_marcha",
@@ -3827,7 +3611,7 @@
       "node_kind": "heading",
       "norm_label": "puesta en marcha",
       "source_file": "README.md",
-      "source_location": "L29"
+      "source_location": "L30"
     },
     {
       "id": "readme_scripts_de_la_ra\u00edz",
@@ -3839,7 +3623,7 @@
       "node_kind": "heading",
       "norm_label": "scripts de la raiz",
       "source_file": "README.md",
-      "source_location": "L52"
+      "source_location": "L53"
     },
     {
       "id": "readme_stack",
@@ -3851,7 +3635,7 @@
       "node_kind": "heading",
       "norm_label": "stack",
       "source_file": "README.md",
-      "source_location": "L20"
+      "source_location": "L21"
     },
     {
       "id": "docs_negocio_procesos_caja",
@@ -3986,68 +3770,76 @@
       "source_location": "L10"
     },
     {
-      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh",
-      "label": "0003-sesiones-con-refresh.md",
+      "id": "docs_guias_administrador_ajustar_stock",
+      "label": "Ajustar stock",
       "_origin": "ast",
       "community": 35,
-      "community_name": "ADR 0003 \u2014 Sesiones de servidor con access y refresh tokens",
-      "file_type": "document",
-      "frontmatter": {
-        "sidebar_position": 3,
-        "title": "0003 \u00b7 Sesiones de servidor con refresh tokens"
-      },
-      "node_kind": "page",
-      "norm_label": "0003-sesiones-con-refresh.md",
-      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
-      "source_location": "L1"
-    },
-    {
-      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_adr_0003_sesiones_de_servidor_con_access_y_refresh_tokens",
-      "label": "ADR 0003 \u2014 Sesiones de servidor con access y refresh tokens",
-      "_origin": "ast",
-      "community": 35,
-      "community_name": "ADR 0003 \u2014 Sesiones de servidor con access y refresh tokens",
+      "community_name": "Gu\u00eda del administrador",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "adr 0003 \u2014 sesiones de servidor con access y refresh tokens",
-      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
-      "source_location": "L6"
+      "norm_label": "ajustar stock",
+      "source_file": "docs/guias/administrador.md",
+      "source_location": "L39"
     },
     {
-      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_consecuencias",
-      "label": "Consecuencias",
+      "id": "docs_guias_administrador_con_sedes",
+      "label": "Con sedes",
       "_origin": "ast",
       "community": 35,
-      "community_name": "ADR 0003 \u2014 Sesiones de servidor con access y refresh tokens",
+      "community_name": "Gu\u00eda del administrador",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "consecuencias",
-      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
-      "source_location": "L24"
+      "norm_label": "con sedes",
+      "source_file": "docs/guias/administrador.md",
+      "source_location": "L55"
     },
     {
-      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_contexto",
-      "label": "Contexto",
+      "id": "docs_guias_administrador_gestionar_usuarios",
+      "label": "Gestionar usuarios",
       "_origin": "ast",
       "community": 35,
-      "community_name": "ADR 0003 \u2014 Sesiones de servidor con access y refresh tokens",
+      "community_name": "Gu\u00eda del administrador",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "contexto",
-      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
+      "norm_label": "gestionar usuarios",
+      "source_file": "docs/guias/administrador.md",
       "source_location": "L10"
     },
     {
-      "id": "docs_arquitectura_decisiones_0003_sesiones_con_refresh_decisi\u00f3n",
-      "label": "Decisi\u00f3n",
+      "id": "docs_guias_administrador_gu\u00eda_del_administrador",
+      "label": "Gu\u00eda del administrador",
       "_origin": "ast",
       "community": 35,
-      "community_name": "ADR 0003 \u2014 Sesiones de servidor con access y refresh tokens",
+      "community_name": "Gu\u00eda del administrador",
       "file_type": "document",
       "node_kind": "heading",
-      "norm_label": "decision",
-      "source_file": "docs/arquitectura/decisiones/0003-sesiones-con-refresh.md",
-      "source_location": "L14"
+      "norm_label": "guia del administrador",
+      "source_file": "docs/guias/administrador.md",
+      "source_location": "L6"
+    },
+    {
+      "id": "docs_guias_administrador_mantener_el_cat\u00e1logo",
+      "label": "Mantener el cat\u00e1logo",
+      "_origin": "ast",
+      "community": 35,
+      "community_name": "Gu\u00eda del administrador",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "mantener el catalogo",
+      "source_file": "docs/guias/administrador.md",
+      "source_location": "L30"
+    },
+    {
+      "id": "docs_guias_administrador_revisar_la_actividad",
+      "label": "Revisar la actividad",
+      "_origin": "ast",
+      "community": 35,
+      "community_name": "Gu\u00eda del administrador",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "revisar la actividad",
+      "source_file": "docs/guias/administrador.md",
+      "source_location": "L49"
     },
     {
       "id": "docs_arquitectura_decisiones_0004_multisede_adr_0004_multi_sede_cat\u00e1logo_\u00fanico_y_stock_por_sede",
@@ -4157,6 +3949,66 @@
       "node_kind": "heading",
       "norm_label": "glosario",
       "source_file": "docs/negocio/glosario.md",
+      "source_location": "L6"
+    },
+    {
+      "id": "docs_negocio_vision_qui\u00e9n_usa_el_sistema",
+      "label": "Qui\u00e9n usa el sistema",
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Visi\u00f3n del negocio",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "quien usa el sistema",
+      "source_file": "docs/negocio/vision.md",
+      "source_location": "L28"
+    },
+    {
+      "id": "docs_negocio_vision_qu\u00e9_no_cambi\u00f3",
+      "label": "Qu\u00e9 no cambi\u00f3",
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Visi\u00f3n del negocio",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "que no cambio",
+      "source_file": "docs/negocio/vision.md",
+      "source_location": "L18"
+    },
+    {
+      "id": "docs_negocio_vision_qu\u00e9_problema_resuelve",
+      "label": "Qu\u00e9 problema resuelve",
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Visi\u00f3n del negocio",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "que problema resuelve",
+      "source_file": "docs/negocio/vision.md",
+      "source_location": "L8"
+    },
+    {
+      "id": "docs_negocio_vision_qu\u00e9_s\u00ed_cambi\u00f3",
+      "label": "Qu\u00e9 s\u00ed cambi\u00f3",
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Visi\u00f3n del negocio",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "que si cambio",
+      "source_file": "docs/negocio/vision.md",
+      "source_location": "L22"
+    },
+    {
+      "id": "docs_negocio_vision_visi\u00f3n_del_negocio",
+      "label": "Visi\u00f3n del negocio",
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Visi\u00f3n del negocio",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "vision del negocio",
+      "source_file": "docs/negocio/vision.md",
       "source_location": "L6"
     },
     {
@@ -4521,6 +4373,98 @@
       "norm_label": "@vitejs/plugin-react",
       "source_file": "apps/web/package.json",
       "source_location": "L22"
+    },
+    {
+      "id": "docs_operacion_despliegue",
+      "label": "despliegue.md",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "referencia.md",
+      "file_type": "document",
+      "frontmatter": {
+        "sidebar_position": 1,
+        "title": "Despliegue del backend"
+      },
+      "node_kind": "page",
+      "norm_label": "despliegue.md",
+      "source_file": "docs/operacion/despliegue.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_api_referencia",
+      "label": "referencia.md",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "referencia.md",
+      "file_type": "document",
+      "frontmatter": {
+        "sidebar_position": 1,
+        "title": "Referencia de la API"
+      },
+      "node_kind": "page",
+      "norm_label": "referencia.md",
+      "source_file": "docs/api/referencia.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "apps_api_readme",
+      "label": "api/README.md",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "referencia.md",
+      "file_type": "document",
+      "node_kind": "page",
+      "norm_label": "api/readme.md",
+      "source_file": "apps/api/README.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "readme",
+      "label": "README.md",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "referencia.md",
+      "file_type": "document",
+      "node_kind": "page",
+      "norm_label": "readme.md",
+      "source_file": "README.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_intro_curvystyle_pos",
+      "label": "CurvyStyle POS",
+      "_origin": "ast",
+      "community": 41,
+      "community_name": "CurvyStyle POS",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "curvystyle pos",
+      "source_file": "docs/intro.md",
+      "source_location": "L7"
+    },
+    {
+      "id": "docs_intro_c\u00f3mo_est\u00e1_organizada",
+      "label": "C\u00f3mo est\u00e1 organizada",
+      "_origin": "ast",
+      "community": 41,
+      "community_name": "CurvyStyle POS",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "como esta organizada",
+      "source_file": "docs/intro.md",
+      "source_location": "L13"
+    },
+    {
+      "id": "docs_intro_estado_del_producto",
+      "label": "Estado del producto",
+      "_origin": "ast",
+      "community": 41,
+      "community_name": "CurvyStyle POS",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "estado del producto",
+      "source_file": "docs/intro.md",
+      "source_location": "L23"
     },
     {
       "id": "docs_api_referencia_archivos_r2",
@@ -5837,7 +5781,7 @@
       "file_type": "code",
       "norm_label": "devdependencies",
       "source_file": "package.json",
-      "source_location": "L21"
+      "source_location": "L22"
     },
     {
       "id": "package_devdependencies_turbo",
@@ -5848,7 +5792,7 @@
       "file_type": "code",
       "norm_label": "turbo",
       "source_file": "package.json",
-      "source_location": "L22"
+      "source_location": "L23"
     },
     {
       "id": "package_name",
@@ -5870,7 +5814,7 @@
       "file_type": "code",
       "norm_label": "packagemanager",
       "source_file": "package.json",
-      "source_location": "L20"
+      "source_location": "L21"
     },
     {
       "id": "package_private",
@@ -5892,7 +5836,7 @@
       "file_type": "code",
       "norm_label": "scripts",
       "source_file": "package.json",
-      "source_location": "L8"
+      "source_location": "L9"
     },
     {
       "id": "package_scripts_build",
@@ -5903,51 +5847,51 @@
       "file_type": "code",
       "norm_label": "build",
       "source_file": "package.json",
-      "source_location": "L12"
+      "source_location": "L13"
     },
     {
-      "id": "package_scripts_db_migrate_local",
-      "label": "db:migrate:local",
+      "id": "package_scripts_db_create_admin",
+      "label": "db:create-admin",
       "_origin": "ast",
       "community": 9,
       "community_name": "scripts",
       "file_type": "code",
-      "norm_label": "db:migrate:local",
-      "source_file": "package.json",
-      "source_location": "L16"
-    },
-    {
-      "id": "package_scripts_db_migrate_prod",
-      "label": "db:migrate:prod",
-      "_origin": "ast",
-      "community": 9,
-      "community_name": "scripts",
-      "file_type": "code",
-      "norm_label": "db:migrate:prod",
-      "source_file": "package.json",
-      "source_location": "L17"
-    },
-    {
-      "id": "package_scripts_db_seed_local",
-      "label": "db:seed:local",
-      "_origin": "ast",
-      "community": 9,
-      "community_name": "scripts",
-      "file_type": "code",
-      "norm_label": "db:seed:local",
+      "norm_label": "db:create-admin",
       "source_file": "package.json",
       "source_location": "L18"
     },
     {
-      "id": "package_scripts_deploy_api",
-      "label": "deploy:api",
+      "id": "package_scripts_db_migrate",
+      "label": "db:migrate",
       "_origin": "ast",
       "community": 9,
       "community_name": "scripts",
       "file_type": "code",
-      "norm_label": "deploy:api",
+      "norm_label": "db:migrate",
       "source_file": "package.json",
-      "source_location": "L15"
+      "source_location": "L16"
+    },
+    {
+      "id": "package_scripts_db_purge_sessions",
+      "label": "db:purge-sessions",
+      "_origin": "ast",
+      "community": 9,
+      "community_name": "scripts",
+      "file_type": "code",
+      "norm_label": "db:purge-sessions",
+      "source_file": "package.json",
+      "source_location": "L19"
+    },
+    {
+      "id": "package_scripts_db_seed",
+      "label": "db:seed",
+      "_origin": "ast",
+      "community": 9,
+      "community_name": "scripts",
+      "file_type": "code",
+      "norm_label": "db:seed",
+      "source_file": "package.json",
+      "source_location": "L17"
     },
     {
       "id": "package_scripts_dev",
@@ -5958,7 +5902,7 @@
       "file_type": "code",
       "norm_label": "dev",
       "source_file": "package.json",
-      "source_location": "L9"
+      "source_location": "L10"
     },
     {
       "id": "package_scripts_dev_api",
@@ -5972,15 +5916,15 @@
       "source_location": "L11"
     },
     {
-      "id": "package_scripts_dev_turbo",
-      "label": "dev:turbo",
+      "id": "package_scripts_dev_docs",
+      "label": "dev:docs",
       "_origin": "ast",
       "community": 9,
       "community_name": "scripts",
       "file_type": "code",
-      "norm_label": "dev:turbo",
+      "norm_label": "dev:docs",
       "source_file": "package.json",
-      "source_location": "L10"
+      "source_location": "L12"
     },
     {
       "id": "package_scripts_lint",
@@ -5991,7 +5935,7 @@
       "file_type": "code",
       "norm_label": "lint",
       "source_file": "package.json",
-      "source_location": "L14"
+      "source_location": "L15"
     },
     {
       "id": "package_scripts_test",
@@ -6002,7 +5946,7 @@
       "file_type": "code",
       "norm_label": "test",
       "source_file": "package.json",
-      "source_location": "L13"
+      "source_location": "L14"
     },
     {
       "id": "package_workspaces",
@@ -6016,17 +5960,6 @@
       "source_location": "L4"
     },
     {
-      "id": "package_json_turbo",
-      "label": "turbo",
-      "_origin": "ast",
-      "community": 9,
-      "community_name": "scripts",
-      "file_type": "concept",
-      "norm_label": "turbo",
-      "source_file": "package.json",
-      "source_location": "L22"
-    },
-    {
       "id": "ref_apps_api",
       "label": "apps/api",
       "_origin": "ast",
@@ -6034,6 +5967,17 @@
       "community_name": "scripts",
       "file_type": "concept",
       "norm_label": "apps/api",
+      "source_file": "package.json",
+      "source_location": "L4"
+    },
+    {
+      "id": "ref_apps_docs",
+      "label": "apps/docs",
+      "_origin": "ast",
+      "community": 9,
+      "community_name": "scripts",
+      "file_type": "concept",
+      "norm_label": "apps/docs",
       "source_file": "package.json",
       "source_location": "L4"
     },
@@ -6047,6 +5991,17 @@
       "norm_label": "apps/web",
       "source_file": "package.json",
       "source_location": "L4"
+    },
+    {
+      "id": "turbo",
+      "label": "turbo",
+      "_origin": "ast",
+      "community": 9,
+      "community_name": "scripts",
+      "file_type": "concept",
+      "norm_label": "turbo",
+      "source_file": "package.json",
+      "source_location": "L23"
     }
   ],
   "links": [
@@ -6378,6 +6333,18 @@
     {
       "source": "package_workspaces",
       "target": "ref_apps_api",
+      "relation": "extends",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "import",
+      "source_file": "package.json",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "package_workspaces",
+      "target": "ref_apps_docs",
       "relation": "extends",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -7577,14 +7544,14 @@
     },
     {
       "source": "package_devdependencies_turbo",
-      "target": "package_json_turbo",
+      "target": "turbo",
       "relation": "imports",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "package.json",
-      "source_location": "L22",
+      "source_location": "L23",
       "weight": 1.0
     },
     {
@@ -12171,7 +12138,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "package.json",
-      "source_location": "L20",
+      "source_location": "L21",
       "weight": 1.0
     },
     {
@@ -12182,7 +12149,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "package.json",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -12215,7 +12182,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "package.json",
-      "source_location": "L8",
+      "source_location": "L9",
       "weight": 1.0
     },
     {
@@ -12226,12 +12193,12 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "package.json",
-      "source_location": "L22",
+      "source_location": "L23",
       "weight": 1.0
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_dev_turbo",
+      "target": "package_scripts_dev",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12253,7 +12220,7 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_build",
+      "target": "package_scripts_dev_docs",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12264,7 +12231,7 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_test",
+      "target": "package_scripts_build",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12275,7 +12242,7 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_lint",
+      "target": "package_scripts_test",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12286,7 +12253,7 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_deploy_api",
+      "target": "package_scripts_lint",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12297,7 +12264,7 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_db_migrate_local",
+      "target": "package_scripts_db_migrate",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12308,7 +12275,7 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_db_migrate_prod",
+      "target": "package_scripts_db_seed",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12319,7 +12286,7 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_db_seed_local",
+      "target": "package_scripts_db_create_admin",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -12330,13 +12297,13 @@
     },
     {
       "source": "package_scripts",
-      "target": "package_scripts_dev",
+      "target": "package_scripts_db_purge_sessions",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "package.json",
-      "source_location": "L9",
+      "source_location": "L19",
       "weight": 1.0
     },
     {
@@ -12358,7 +12325,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L20",
+      "source_location": "L21",
       "weight": 1.0
     },
     {
@@ -12369,7 +12336,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L29",
+      "source_location": "L30",
       "weight": 1.0
     },
     {
@@ -12380,7 +12347,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L53",
       "weight": 1.0
     },
     {
@@ -12391,7 +12358,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L66",
+      "source_location": "L68",
       "weight": 1.0
     },
     {
@@ -12413,40 +12380,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L73",
-      "weight": 1.0
-    },
-    {
-      "source": "scripts_dev",
-      "target": "scripts_dev_dirname",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "scripts/dev.mjs",
-      "source_location": "L5",
-      "weight": 1.0
-    },
-    {
-      "source": "scripts_dev",
-      "target": "scripts_dev_root",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "scripts/dev.mjs",
-      "source_location": "L6",
-      "weight": 1.0
-    },
-    {
-      "source": "scripts_dev",
-      "target": "scripts_dev_turbo",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "scripts/dev.mjs",
-      "source_location": "L9",
+      "source_location": "L75",
       "weight": 1.0
     },
     {
@@ -13027,7 +12961,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L50",
+      "source_location": "L51",
       "weight": 1.0
     },
     {
@@ -13038,7 +12972,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L68",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -13049,7 +12983,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L75",
+      "source_location": "L78",
       "weight": 1.0
     },
     {
@@ -13060,22 +12994,10 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L76",
-      "weight": 1.0
-    },
-    {
-      "source": "scripts_dev",
-      "target": "scripts_dev_killtree",
-      "relation": "indirect_call",
-      "_origin": "ast",
-      "confidence": "INFERRED",
-      "confidence_score": 0.85,
-      "context": "argument",
-      "source_file": "scripts/dev.mjs",
-      "source_location": "L31",
+      "source_location": "L79",
       "weight": 1.0
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "49f86af7b67428a3f3c3bd1ca7caf02c9dd73e03"
+  "built_at_commit": "5a8bdceec53b0cd046c29d998420ae3575af53a9"
 }

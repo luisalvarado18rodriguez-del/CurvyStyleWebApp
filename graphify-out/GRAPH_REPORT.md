@@ -1,16 +1,16 @@
 # Graph Report - curvystyle  (2026-10-16)
 
 ## Corpus Check
-- 112 files · ~55,543 words
+- 115 files · ~70,161 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 517 nodes · 622 edges · 39 communities (29 shown, 6 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 1 edges (avg confidence: 0.85)
+- 513 nodes · 619 edges · 42 communities (30 shown, 6 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `49f86af7`
+- Built from commit: `5a8bdcee`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -18,7 +18,7 @@
 - App.tsx
 - schema.ts
 - scripts
-- intro.md
+- Autenticación y sesiones
 - web/package.json
 - Módulos
 - tasks
@@ -31,14 +31,13 @@
 - AGENTS.md
 - compilerOptions
 - segurity/password.ts
-- dev.mjs
+- 0001-bun-elysia-postgres.md
 - CLAUDE.md
 - Plan técnico multi-sede
 - cashService.ts
 - dashboardService.ts
 - posService.ts
 - Requisitos
-- Autenticación y sesiones
 - jwt.ts
 - cs-web
 - Guía del vendedor
@@ -46,10 +45,12 @@
 - CurvyStyle
 - Procesos del negocio
 - mobile
-- ADR 0003 — Sesiones de servidor con access y refresh tokens
+- Guía del administrador
 - ADR 0004 — Multi-sede: catálogo único y stock por sede
 - src/index.ts
 - glosario.md
+- Visión del negocio
+- CurvyStyle POS
 
 ## God Nodes (most connected - your core abstractions)
 1. `compilerOptions` - 16 edges
@@ -57,11 +58,11 @@
 3. `scripts` - 12 edges
 4. `scripts` - 11 edges
 5. `Plan técnico multi-sede` - 10 edges
-6. `Despliegue del Backend — CurvyStyle API` - 10 edges
-7. `tasks` - 10 edges
-8. `Módulos` - 9 edges
-9. `compilerOptions` - 9 edges
-10. `cs-api` - 8 edges
+6. `tasks` - 10 edges
+7. `Despliegue del Backend — CurvyStyle API` - 10 edges
+8. `compilerOptions` - 9 edges
+9. `Módulos` - 9 edges
+10. `getDb()` - 8 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `VariantsListProps` --references--> `Product`  [EXTRACTED]
@@ -78,7 +79,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (39 total, 6 thin omitted)
+## Communities (42 total, 6 thin omitted)
 
 ### Community 0 - "App.tsx"
 Cohesion: 0.08
@@ -92,9 +93,9 @@ Nodes (33): hashPassword(), verifyPassword(), coreUsers, financeCashSessions, fi
 Cohesion: 0.06
 Nodes (34): dependencies, drizzle-orm, hono, jose, devDependencies, @cloudflare/vitest-pool-workers, @cloudflare/workers-types, drizzle-kit (+26 more)
 
-### Community 3 - "intro.md"
-Cohesion: 0.05
-Nodes (33): ADR 0001 — Bun, Elysia y PostgreSQL en una VPS, Consecuencias, Contexto, Decisión, ADR 0002 — Imágenes en Cloudflare R2 por la API S3, Consecuencias, Contexto, Decisión (+25 more)
+### Community 3 - "Autenticación y sesiones"
+Cohesion: 0.08
+Nodes (22): Autenticación y sesiones, Cliente web, Flujos, Límite de intentos, Permisos, Resumen, Revocación, ADR 0003 — Sesiones de servidor con access y refresh tokens (+14 more)
 
 ### Community 4 - "web/package.json"
 Cohesion: 0.06
@@ -117,8 +118,8 @@ Cohesion: 0.08
 Nodes (26): 1. Dependencias, 2. Variables de entorno, 3. Servicios PostgreSQL y Redis, 4. Base de datos, 5. Levantar servidor, Build, Checklist de despliegue, CI/CD (+18 more)
 
 ### Community 9 - "scripts"
-Cohesion: 0.10
-Nodes (20): devDependencies, turbo, turbo, name, packageManager, private, scripts, build (+12 more)
+Cohesion: 0.09
+Nodes (21): devDependencies, turbo, name, packageManager, private, scripts, build, db:create-admin (+13 more)
 
 ### Community 10 - "cs-api"
 Cohesion: 0.22
@@ -144,9 +145,9 @@ Nodes (8): compilerOptions, allowSyntheticDefaultImports, composite, module, mod
 Cohesion: 0.90
 Nodes (3): esFacilDeDecir(), generarContrasena(), generarContrasenaFacilDeDecir()
 
-### Community 16 - "dev.mjs"
-Cohesion: 0.40
-Nodes (3): __dirname, root, turbo
+### Community 16 - "0001-bun-elysia-postgres.md"
+Cohesion: 0.20
+Nodes (8): ADR 0001 — Bun, Elysia y PostgreSQL en una VPS, Consecuencias, Contexto, Decisión, ADR 0002 — Imágenes en Cloudflare R2 por la API S3, Consecuencias, Contexto, Decisión
 
 ### Community 18 - "Plan técnico multi-sede"
 Cohesion: 0.17
@@ -155,10 +156,6 @@ Nodes (12): Cambios en la API, Cambios en la web, Fases, Idea central, Migració
 ### Community 24 - "Requisitos"
 Cohesion: 0.25
 Nodes (8): Preguntas abiertas, Qué cambia para cada rol, Requisitos, S1. Stock separado por sede, S2. Caja y ventas por sede, S3. Usuarios en una o varias sedes, S4. Traslados de stock entre sedes, Sedes
-
-### Community 25 - "Autenticación y sesiones"
-Cohesion: 0.29
-Nodes (7): Autenticación y sesiones, Cliente web, Flujos, Límite de intentos, Permisos, Resumen, Revocación
 
 ### Community 28 - "jwt.ts"
 Cohesion: 0.80
@@ -188,30 +185,38 @@ Nodes (6): Caja, Historial, Inventario, Procesos del negocio, Traslado de stock 
 Cohesion: 0.40
 Nodes (4): Contexto, Estado, mobile, Requisitos de partida
 
-### Community 35 - "ADR 0003 — Sesiones de servidor con access y refresh tokens"
-Cohesion: 0.40
-Nodes (4): ADR 0003 — Sesiones de servidor con access y refresh tokens, Consecuencias, Contexto, Decisión
+### Community 35 - "Guía del administrador"
+Cohesion: 0.33
+Nodes (6): Ajustar stock, Con sedes, Gestionar usuarios, Guía del administrador, Mantener el catálogo, Revisar la actividad
 
 ### Community 36 - "ADR 0004 — Multi-sede: catálogo único y stock por sede"
 Cohesion: 0.40
 Nodes (5): ADR 0004 — Multi-sede: catálogo único y stock por sede, Consecuencias, Contexto, Decisión, Opciones
 
+### Community 39 - "Visión del negocio"
+Cohesion: 0.40
+Nodes (5): Quién usa el sistema, Qué no cambió, Qué problema resuelve, Qué sí cambió, Visión del negocio
+
+### Community 41 - "CurvyStyle POS"
+Cohesion: 0.67
+Nodes (3): CurvyStyle POS, Cómo está organizada, Estado del producto
+
 ## Knowledge Gaps
-- **295 isolated node(s):** `Overview`, `Commands`, `Environment`, `API architecture`, `Testing quirks` (+290 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 310 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **293 isolated node(s):** `Estructura`, `Stack`, `Puesta en marcha`, `Scripts de la raíz`, `Flujo de trabajo en equipo` (+288 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 307 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Curvystyle API — Documentación` connect `Curvystyle API — Documentación` to `intro.md`, `Módulos`?**
-  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+- **Why does `Curvystyle API — Documentación` connect `Curvystyle API — Documentación` to `referencia.md`, `Módulos`?**
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **Why does `Módulos` connect `Módulos` to `Curvystyle API — Documentación`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
-- **Why does `Despliegue del Backend — CurvyStyle API` connect `Despliegue del Backend — CurvyStyle API` to `intro.md`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
-- **What connects `Overview`, `Commands`, `Environment` to the rest of the system?**
-  _295 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Why does `Despliegue del Backend — CurvyStyle API` connect `Despliegue del Backend — CurvyStyle API` to `referencia.md`?**
+  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+- **What connects `Estructura`, `Stack`, `Puesta en marcha` to the rest of the system?**
+  _293 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.083710407239819 - nodes in this community are weakly interconnected._
 - **Should `schema.ts` be split into smaller, more focused modules?**
