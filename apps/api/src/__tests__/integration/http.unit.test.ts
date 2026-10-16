@@ -1,11 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { Elysia } from "elysia";
 import { configServer } from "../../config";
-import { authGuard } from "../../core/auth.guard";
-import { generateToken } from "../../core/jwt";
+import { createAuthGuard } from "../../core/auth.guard";
+import { InMemoryCache } from "../../core/redis";
+import { createSessionService } from "../../core/session";
 import type { Storage } from "../../core/storage";
 import type { DB } from "../../db/connection";
 import { createApp } from "../../index";
+import { cachedBearer } from "../helpers/auth";
 
 const files = new Map<string, { body: Uint8Array; contentType: string }>();
 const fakeStorage: Storage = {
@@ -18,12 +20,11 @@ const fakeStorage: Storage = {
   },
   presignGetUrl: (key) => `https://example.test/${key}`,
 };
-const app = createApp(undefined, fakeStorage);
+const memoryCache = new InMemoryCache();
+const app = createApp(undefined, fakeStorage, memoryCache);
 const request = (path: string, init: RequestInit = {}) =>
   app.handle(new Request(`http://localhost${path}`, init));
-const bearer = async (role: "admin" | "seller") => ({
-  Authorization: `Bearer ${await generateToken({ id: 1, role }, configServer.auth.jwtSecret)}`,
-});
+const bearer = (role: "admin" | "seller") => cachedBearer(memoryCache, role);
 
 describe("HTTP without external services", () => {
   it("serves the health route and allows the configured frontend origin", async () => {
@@ -94,22 +95,20 @@ describe("HTTP without external services", () => {
   });
 
   it("exposes the decoded JWT payload to protected handlers", async () => {
-    const guarded = new Elysia()
-      .use(authGuard)
-      .get("/who", ({ authUser }) => authUser, { requireAuth: true });
-    const token = await generateToken(
-      {
-        id: 7,
-        email: "seller@example.com",
-        role: "seller",
-        fullName: "Seller",
-      },
-      configServer.auth.jwtSecret,
+    const sessions = createSessionService(
+      undefined as unknown as DB,
+      memoryCache,
     );
+    const guarded = new Elysia()
+      .use(createAuthGuard(sessions))
+      .get("/who", ({ authUser }) => authUser, { requireAuth: true });
+    const headers = await cachedBearer(memoryCache, "seller", {
+      id: 7,
+      email: "seller@example.com",
+      fullName: "Seller",
+    });
     const response = await guarded.handle(
-      new Request("http://localhost/who", {
-        headers: { Authorization: `Bearer ${token}` },
-      }),
+      new Request("http://localhost/who", { headers }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -120,11 +119,11 @@ describe("HTTP without external services", () => {
     });
   });
 
-  it("keeps login public and returns the existing message for an unknown user", async () => {
+  it("keeps login public and answers an unknown user generically", async () => {
     const emptyDatabase = {
       select: () => ({ from: () => ({ where: async () => [] }) }),
     } as unknown as DB;
-    const testApp = createApp(emptyDatabase, fakeStorage);
+    const testApp = createApp(emptyDatabase, fakeStorage, memoryCache);
     const response = await testApp.handle(
       new Request("http://localhost/auth/login", {
         method: "POST",
@@ -137,7 +136,7 @@ describe("HTTP without external services", () => {
     );
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({
-      message: "Credenciales inválidas (Usuario no encontrado)",
+      message: "Credenciales inválidas",
     });
   });
 
@@ -175,7 +174,7 @@ describe("HTTP without external services", () => {
         throw new Error("Fallo de prueba");
       },
     } as unknown as DB;
-    const failingApp = createApp(brokenDatabase, fakeStorage);
+    const failingApp = createApp(brokenDatabase, fakeStorage, memoryCache);
     const response = await failingApp.handle(
       new Request("http://localhost/inventory", {
         headers: await bearer("admin"),

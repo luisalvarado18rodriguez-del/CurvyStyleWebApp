@@ -54,6 +54,14 @@ export const coreService = {
     return user ?? null;
   },
 
+  isUserEnabled: async (db: DB, id: number) => {
+    const [user] = await db
+      .select({ enable: coreUsers.enable })
+      .from(coreUsers)
+      .where(eq(coreUsers.id, id));
+    return user?.enable === true;
+  },
+
   getUsers: async (db: DB) => {
     return db
       .select({

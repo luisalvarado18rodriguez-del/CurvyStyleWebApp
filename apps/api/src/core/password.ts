@@ -1,4 +1,6 @@
-// PBKDF2 via Web Crypto API — native to Workers runtime, no external dependency
+import { timingSafeEqual } from 'node:crypto'
+
+// PBKDF2 via Web Crypto API, no external dependency
 const ITERATIONS = 100_000
 const KEY_LEN = 256
 
@@ -24,6 +26,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' }, key, KEY_LEN
   )
-  const newHashB64 = btoa(String.fromCharCode(...new Uint8Array(bits)))
-  return newHashB64 === hashB64
+  const expected = Uint8Array.from(atob(hashB64), c => c.charCodeAt(0))
+  const actual = new Uint8Array(bits)
+  return expected.length === actual.length && timingSafeEqual(expected, actual)
 }

@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import { authGuard } from "../../core/auth.guard";
+import type { AuthGuard } from "../../core/auth.guard";
 import { buildObjectKey, storage, type Storage } from "../../core/storage";
 import { db, type DB } from "../../db/connection";
 import { inventoryService } from "./inventory.service";
@@ -9,11 +9,12 @@ type ProductUpdate = Parameters<typeof inventoryService.updateProduct>[2];
 type StockInput = Parameters<typeof inventoryService.adjustStock>[1];
 
 export function createInventoryRoutes(
+  guard: AuthGuard,
   database: DB = db,
   objectStorage: Storage = storage,
 ) {
   return new Elysia({ prefix: "/inventory" })
-    .use(authGuard)
+    .use(guard)
     .guard({ requireAuth: true }, (app) =>
       app
         .get("/", () => inventoryService.getInventory(database))

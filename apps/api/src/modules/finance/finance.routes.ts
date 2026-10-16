@@ -1,5 +1,5 @@
 import { Elysia, status } from "elysia";
-import { authGuard } from "../../core/auth.guard";
+import type { AuthGuard } from "../../core/auth.guard";
 import { db, type DB } from "../../db/connection";
 import { financeService } from "./finance.service";
 
@@ -27,9 +27,9 @@ async function activeSession(database: DB, userIdText?: string) {
   return session ? { session } : status(404, { session: null });
 }
 
-export function createFinanceRoutes(database: DB = db) {
+export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
   return new Elysia({ prefix: "/finance" })
-    .use(authGuard)
+    .use(guard)
     .guard({ requireAuth: true }, (app) =>
       app
         .get("/sessions", () => financeService.getSessions(database))

@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
-import { configServer } from "../../config";
-import { generateToken } from "../../core/jwt";
+import { InMemoryCache } from "../../core/redis";
 import type { Storage } from "../../core/storage";
 import { createApp } from "../../index";
 import { salesService } from "../../modules/sales/sales.service";
@@ -15,6 +14,7 @@ import {
   insertTestUserWithPassword,
   insertTestVariant,
 } from "../helpers/db";
+import { cachedBearer } from "../helpers/auth";
 
 const objects = new Map<string, { body: Uint8Array; contentType: string }>();
 const fakeStorage: Storage = {
@@ -45,9 +45,8 @@ const jsonRequest = (
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
-const bearer = async (role: "admin" | "seller") => ({
-  Authorization: `Bearer ${await generateToken({ id: 1, role }, configServer.auth.jwtSecret)}`,
-});
+const memoryCache = new InMemoryCache();
+const bearer = (role: "admin" | "seller") => cachedBearer(memoryCache, role);
 const protectedGet = async (path: string) =>
   request(path, { headers: await bearer("admin") });
 const protectedJson = async (path: string, method: string, body: unknown) =>
@@ -56,7 +55,7 @@ const protectedJson = async (path: string, method: string, body: unknown) =>
 beforeAll(async () => {
   await applySchema();
   await applySeed();
-  const testApp = createApp(getDb(), fakeStorage);
+  const testApp = createApp(getDb(), fakeStorage, memoryCache);
   handle = (incoming) => testApp.handle(incoming);
 }, 30000);
 afterEach(async () => {

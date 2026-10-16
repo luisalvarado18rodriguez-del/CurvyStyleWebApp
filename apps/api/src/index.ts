@@ -1,6 +1,9 @@
 import { cors } from "@elysiajs/cors";
 import { Elysia } from "elysia";
 import { configServer } from "./config";
+import { createAuthGuard } from "./core/auth.guard";
+import { cache, type CacheClient } from "./core/redis";
+import { createSessionService } from "./core/session";
 import { storage, type Storage } from "./core/storage";
 import { db, type DB } from "./db/connection";
 import { createAuthRoutes } from "./modules/core/auth.routes";
@@ -13,7 +16,13 @@ import { createSalesRoutes } from "./modules/sales/sales.routes";
 const origins = [configServer.server.domainFrontend];
 if (!configServer.server.isProduction) origins.push("http://localhost:5003");
 
-export function createApp(database: DB = db, objectStorage: Storage = storage) {
+export function createApp(
+  database: DB = db,
+  objectStorage: Storage = storage,
+  cacheClient: CacheClient = cache,
+) {
+  const sessions = createSessionService(database, cacheClient);
+  const guard = createAuthGuard(sessions);
   return new Elysia()
     .use(
       cors({
@@ -41,12 +50,12 @@ export function createApp(database: DB = db, objectStorage: Storage = storage) {
         },
       });
     })
-    .use(createAuthRoutes(database))
-    .use(createUserRoutes(database))
-    .use(createInventoryRoutes(database, objectStorage))
-    .use(createSalesRoutes(database))
-    .use(createFinanceRoutes(database))
-    .use(createHistoryRoutes(database));
+    .use(createAuthRoutes({ database, sessions, cache: cacheClient, guard }))
+    .use(createUserRoutes(guard, sessions, database))
+    .use(createInventoryRoutes(guard, database, objectStorage))
+    .use(createSalesRoutes(guard, database))
+    .use(createFinanceRoutes(guard, database))
+    .use(createHistoryRoutes(guard, database));
 }
 
 export const app = createApp();

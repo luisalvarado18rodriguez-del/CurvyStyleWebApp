@@ -1,13 +1,13 @@
 import { Elysia } from "elysia";
-import { authGuard } from "../../core/auth.guard";
+import type { AuthGuard } from "../../core/auth.guard";
 import { db, type DB } from "../../db/connection";
 import { salesService } from "./sales.service";
 
 type SaleInput = Parameters<typeof salesService.processSale>[1];
 
-export function createSalesRoutes(database: DB = db) {
+export function createSalesRoutes(guard: AuthGuard, database: DB = db) {
   return new Elysia({ prefix: "/sales" })
-    .use(authGuard)
+    .use(guard)
     .guard({ requireAuth: true }, (app) =>
       app
         .get("/payment-methods", () => salesService.getPaymentMethods(database))
