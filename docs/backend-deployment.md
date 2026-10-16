@@ -30,7 +30,7 @@ API REST sobre Bun con Elysia, PostgreSQL, Redis y Cloudflare R2.
 | `R2_SECRET_ACCESS_KEY` | | ✓ | Clave secreta de R2 |
 | `R2_BUCKET` | | ✓ | Nombre del bucket de R2 |
 | `R2_URL_EXPIRES_IN` | `3600` | | Expiración de URLs presignadas (segundos) |
-| `REDIS_URL` | `redis://localhost:6379` | ✓ | URL de conexión a Redis |
+| `REDIS_URL` | `redis://localhost:6379` | | URL de conexión a Redis (opcional para correctness, requerido para rate limit) |
 
 ## Setup Local
 
@@ -78,7 +78,7 @@ docker compose -f docker-compose.dev.yml up -d
 docker compose -f docker-compose.dev.yml logs postgres redis
 ```
 
-O instala PostgreSQL 16+ y Redis 7+ manualmente.
+O instala PostgreSQL 18+ y Redis 8+ manualmente.
 
 ### 4. Base de datos
 
@@ -147,12 +147,16 @@ docker run --rm \
   curvystyle-api:latest
 ```
 
+## Detrás de Traefik/Dokploy
+
+La API recibe la IP del cliente a través del proxy (Traefik). Sin configuración especial, la API ve la IP del proxy, no la del cliente real. Esto afecta el rate limit de login: efectivamente limitado por email (no por IP). En el futuro, se puede confiar en `X-Forwarded-For` para recuperar la IP real, pero requiere validación de que el proxy la agrega.
+
 ## Dokploy (VPS)
 
 ### Checklist de despliegue
 
-- [ ] **Servicio de base de datos**: PostgreSQL 16+ con credenciales seguras
-- [ ] **Servicio de cache**: Redis 7+ accesible desde la app
+- [ ] **Servicio de base de datos**: PostgreSQL 18+ con credenciales seguras
+- [ ] **Servicio de cache**: Redis 8+ accesible desde la app (opcional para datos, requerido para rate limit)
 - [ ] **Secretos**:
   - [ ] `JWT_SECRET` (32+ caracteres aleatorios)
   - [ ] `DB_PASSWORD` (contraseña fuerte)
@@ -228,11 +232,20 @@ cat /var/log/curvystyle-api.log | grep ERROR
 
 ### Sesiones expiradas
 
+Las sesiones expiradas y revocadas se quedan en PostgreSQL indefinidamente; una tarea purga (borra) las más viejas de `SESSION_RETENTION_DAYS` cada 24 horas, ejecutada automáticamente en `src/server.ts` al iniciar. Se puede forzar manualmente:
+
 ```bash
 bun run db:purge-sessions
-
-# O automatizar (cron o post-deploy hook)
 ```
+
+O después de cada deploy (configurar en post-deploy hook de Dokploy, como se muestra arriba).
+
+### Redis y rate limit
+
+**Si Redis NO está disponible:**
+- Las sesiones siguen funcionando: se almacenan en PostgreSQL.
+- El rate limit se skippea: se registra un log `[RateLimit] Redis no disponible; se omite el límite de login` y todos los intentos se permiten.
+- **Recomendación**: en producción, mantener Redis levantado.
 
 ## Troubleshooting
 

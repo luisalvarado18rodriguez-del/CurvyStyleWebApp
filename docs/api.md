@@ -46,7 +46,12 @@ Los endpoints protegidos requieren un token JWT válido en el header `Authorizat
 Authorization: Bearer <token>
 ```
 
-El token se obtiene con `POST /auth/login` y se renueva con `POST /auth/refresh`. Los tokens de acceso expiran en el tiempo configurado por `JWT_ACCESS_EXPIRE_IN` (por defecto 15 minutos). Las sesiones del servidor se mantienen en PostgreSQL y Redis, expirando tras `SESSION_RETENTION_DAYS` días de inactividad.
+### Ciclo de vida de tokens y sesiones
+
+- **Access token**: Dura `JWT_ACCESS_EXPIRE_IN` segundos (defecto: 900s = 15 min). Se envía en cada respuesta de login/refresh.
+- **Refresh token**: Dura `JWT_REFRESH_EXPIRE_IN` segundos (defecto: 604800s = 7 días). Se rota en cada refresh; el anterior cesa de funcionar inmediatamente.
+- **Sesión del servidor**: Almacenada en PostgreSQL; vive `JWT_REFRESH_EXPIRE_IN` segundos (se prolonga cada refresh). Las sesiones expiradas/revocadas se purgan cada 24 horas (la cron se ejecuta automáticamente en `src/server.ts`).
+- **Rate limit**: 10 intentos de login/refresh por 15 minutos por IP + email (login) o por ID de sesión (refresh). Se skippea con un log si Redis no está disponible. Respuestas 429 incluyen header `Retry-After` (segundos).
 
 **Logout:** `POST /auth/logout` revoca la sesión actual.
 
@@ -161,37 +166,40 @@ Inicia sesión con email y contraseña. Devuelve el usuario y un token JWT.
     "role": "admin"
   },
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "expiresIn": "1d"
+  "refreshToken": "session_id.token_hash",
+  "expiresIn": 900
 }
 ```
 
-**Respuesta `401` — Usuario no encontrado:**
+**Respuesta `401` — Credenciales inválidas:**
 ```json
-{ "message": "Credenciales inválidas (Usuario no encontrado)" }
+{ "message": "Credenciales inválidas" }
 ```
-
-**Respuesta `401` — Contraseña incorrecta:**
-```json
-{ "message": "Credenciales inválidas (Contraseña incorrecta)" }
-```
+(Mismo mensaje para email no encontrado o password incorrecto, sin revelar cuál fallo.)
 
 **Respuesta `403` — Cuenta inactiva:**
 ```json
 { "message": "Cuenta inactiva. Contacte al administrador." }
 ```
 
+**Respuesta `429` — Demasiados intentos:**
+```json
+{ "message": "Demasiados intentos. Intente nuevamente más tarde." }
+```
+Header: `Retry-After: <segundos>`
+
 ---
 
 #### `POST /auth/refresh`
 
-Renueva un token de acceso usando el refresh token. El refresh token se almacena de forma segura en la sesión del servidor.
+Renueva el access token con el refresh token. El refresh token se rota: devuelve uno nuevo, el anterior queda inválido inmediatamente. Reuso de un refresh token ya rotado revoca toda la sesión.
 
 **Autenticación:** No requerida
 
 **Body:**
 ```json
 {
-  "refreshToken": "refresh_token_value"
+  "refreshToken": "session_id.token_hash"
 }
 ```
 
@@ -205,14 +213,26 @@ Renueva un token de acceso usando el refresh token. El refresh token se almacena
     "role": "admin"
   },
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "expiresIn": "15m"
+  "refreshToken": "session_id.new_token_hash",
+  "expiresIn": 900
 }
 ```
 
-**Respuesta `401`:**
+**Respuesta `401` — Sesión inválida o expirada:**
 ```json
-{ "message": "Token inválido o expirado" }
+{ "message": "Sesión inválida o expirada" }
 ```
+
+**Respuesta `403` — Cuenta inactiva:**
+```json
+{ "message": "Cuenta inactiva. Contacte al administrador." }
+```
+
+**Respuesta `429` — Demasiados intentos:**
+```json
+{ "message": "Demasiados intentos. Intente nuevamente más tarde." }
+```
+Header: `Retry-After: <segundos>`
 
 ---
 
@@ -226,7 +246,40 @@ Revoca la sesión actual del usuario.
 
 **Respuesta `200`:**
 ```json
-{ "message": "Sesión cerrada" }
+{ "message": "Sesión cerrada correctamente" }
+```
+
+**Respuesta `401` — Token inválido:**
+```json
+{ "message": "Token inválido" }
+```
+
+---
+
+#### `POST /auth/verify-token`
+
+Verifica que un access token sea válido. Devuelve los datos actuales del usuario. Útil para confirmar autenticación en el cliente.
+
+**Autenticación:** Requerida (Bearer token en header)
+
+**Body:** Vacío
+
+**Respuesta `200`:**
+```json
+{
+  "user": {
+    "id": 1,
+    "email": "admin@curvystyle.com",
+    "fullName": "Administrador",
+    "role": "admin"
+  },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+**Respuesta `401` — Token inválido/expirado o sesión revocada:**
+```json
+{ "message": "Token inválido" }
 ```
 
 ---
