@@ -9,7 +9,7 @@ App móvil de CurvyStyle. **Aún no hay código ni tecnología elegida**; esta c
 
 ## Requisitos de partida
 
-- Consumir la misma API (`apps/api`) con autenticación JWT; contrato en [../../docs/api.md](../../docs/api.md).
+- Consumir la misma API (`apps/api`) con autenticación JWT; contrato en [../../docs/api/referencia.md](../../docs/api/referencia.md).
 - Cubrir al menos el flujo del vendedor: login, POS (nueva venta con pagos), inventario y caja.
 
 ## Contexto

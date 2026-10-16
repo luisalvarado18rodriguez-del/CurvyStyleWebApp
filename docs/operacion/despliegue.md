@@ -1,3 +1,8 @@
+---
+sidebar_position: 1
+title: Despliegue del backend
+---
+
 # Despliegue del Backend — CurvyStyle API
 
 API REST sobre Bun con Elysia, PostgreSQL, Redis y Cloudflare R2.
@@ -269,6 +274,6 @@ Las dependencias de dev están incluidas. Verificar que el build multi-stage cop
 
 ## Referencias
 
-- [docs/api.md](api.md) — Endpoints
-- [apps/api/README.md](../apps/api/README.md) — Desarrollo
-- [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) — CI/CD
+- [Referencia de la API](../api/referencia.md) — Endpoints
+- [apps/api/README.md](https://github.com/FluidityCore/curvystyle/blob/main/apps/api/README.md) — Desarrollo
+- [.github/workflows/deploy.yml](https://github.com/FluidityCore/curvystyle/blob/main/.github/workflows/deploy.yml) — CI/CD

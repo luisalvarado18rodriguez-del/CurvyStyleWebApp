@@ -1,3 +1,8 @@
+---
+sidebar_position: 1
+title: Referencia de la API
+---
+
 # Curvystyle API — Documentación
 
 ## Índice

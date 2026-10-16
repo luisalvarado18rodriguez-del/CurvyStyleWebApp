@@ -113,4 +113,4 @@ bun test create-admin         # Solo tests cuyo nombre contiene "create-admin"
 
 ## Despliegue
 
-Lo hace el workflow `.github/workflows/deploy.yml` en cada push a `main`: tests, type-check, build de imagen Docker. Más detalle en [../../docs/backend-deployment.md](../../docs/backend-deployment.md). Referencia de endpoints: [../../docs/api.md](../../docs/api.md).
+Lo hace el workflow `.github/workflows/deploy.yml` en cada push a `main`: tests, type-check, build de imagen Docker. Más detalle en [../../docs/operacion/despliegue.md](../../docs/operacion/despliegue.md). Referencia de endpoints: [../../docs/api/referencia.md](../../docs/api/referencia.md).

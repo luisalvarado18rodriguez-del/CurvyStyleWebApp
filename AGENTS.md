@@ -44,7 +44,7 @@ docker compose -f docker-compose.dev.yml up -d
 
 Each service has its own `.env` (gitignored); copy from `.env.example`.
 
-- `apps/api/.env` — All variables documented in `docs/backend-deployment.md`. Notably: `JWT_SECRET`, `DB_*`, `REDIS_URL`, `R2_*`.
+- `apps/api/.env` — All variables documented in `docs/operacion/despliegue.md`. Notably: `JWT_SECRET`, `DB_*`, `REDIS_URL`, `R2_*`.
 - `apps/web/.env` — `VITE_API_URL`.
 
 For a local admin, use `bun run db:create-admin` or pass `--email` and `--name` flags. Subsequent users are created from the web UI (requires admin).
@@ -79,7 +79,7 @@ For a local admin, use `bun run db:create-admin` or pass `--email` and `--name` 
 
 ## CI / Deploy
 
-`.github/workflows/deploy.yml`: on PR and push to `main` it runs API lint, tests (with a PostgreSQL service container), TypeScript check, and web build. On push to `main` it also builds a Docker image (TODO: push to registry + Dokploy webhook). The web app has no deploy pipeline. API reference: `docs/api.md`; deployment notes: `docs/backend-deployment.md` (Dokploy, Docker, VPS setup).
+`.github/workflows/deploy.yml`: on PR and push to `main` it runs API lint, tests (with a PostgreSQL service container), TypeScript check, and web build. On push to `main` it also builds a Docker image (TODO: push to registry + Dokploy webhook). The web app has no deploy pipeline. API reference: `docs/api/referencia.md`; deployment notes: `docs/operacion/despliegue.md` (Dokploy, Docker, VPS setup).
 
 ## Delegation
 

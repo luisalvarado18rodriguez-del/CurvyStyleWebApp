@@ -72,5 +72,5 @@ La semilla solo crea los métodos de pago, no hay usuarios. Para crear el primer
 
 ## Documentación
 
-- [docs/api.md](docs/api.md) — Referencia de endpoints
-- [docs/backend-deployment.md](docs/backend-deployment.md) — Guía de despliegue
+- [docs/api/referencia.md](docs/api/referencia.md) — Referencia de endpoints
+- [docs/operacion/despliegue.md](docs/operacion/despliegue.md) — Guía de despliegue
