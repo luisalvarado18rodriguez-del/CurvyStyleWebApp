@@ -12,7 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/scripts/db-migrate.ts",
     "db:seed": "bun run src/scripts/db-seed.ts",
-    "db:purge-sessions": "bun run src/scripts/db-purge-sessions.ts"
+    "db:purge-sessions": "bun run src/scripts/db-purge-sessions.ts",
+    "db:create-admin": "bun run src/scripts/create-admin.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.0",
