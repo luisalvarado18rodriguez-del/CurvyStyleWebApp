@@ -22,6 +22,7 @@ const tableNames = [
   "inventory_products",
   "inventory_origins",
   "inventory_categories",
+  "core_sessions",
   "core_users",
   "sales_payment_methods",
 ] as const;

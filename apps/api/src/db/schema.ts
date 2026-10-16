@@ -39,6 +39,27 @@ export const coreUsers = pgTable(
   ],
 );
 
+export const coreSessions = pgTable(
+  "core_sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => coreUsers.id, { onDelete: "cascade" }),
+    refreshTokenHash: text("refresh_token_hash").notNull(),
+    device: text("device"),
+    ipAddress: text("ip_address"),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+    lastUsedAt: dateTime("last_used_at").notNull().defaultNow(),
+    expiresAt: dateTime("expires_at").notNull(),
+    revokedAt: dateTime("revoked_at"),
+  },
+  (table) => [
+    index("idx_sessions_user_id").on(table.userId),
+    index("idx_sessions_expires_at").on(table.expiresAt),
+  ],
+);
+
 // ─── INVENTORY ────────────────────────────────────────────────────────────────
 
 export const inventoryOrigins = pgTable("inventory_origins", {

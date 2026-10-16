@@ -8,6 +8,13 @@
       "when": 1792129633165,
       "tag": "0000_yummy_thunderball",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792132348667,
+      "tag": "0001_core_sessions",
+      "breakpoints": true
     }
   ]
 }
