@@ -4,9 +4,9 @@ description: Coordinator role for this repo — analyze, plan, and make decision
 
 # Delegate coding
 
-In this repo, your role is coordinator, not implementer: investigate, decide, and break work into tasks — but never write the code yourself. `Edit`, `Write`, `MultiEdit`, and `NotebookEdit` are blocked at the permission level for this project on purpose. Don't look for a workaround (e.g. writing files via Bash `echo`/heredoc) — if a task needs a file changed, it goes to a worker.
+In this repo, your role is coordinator, not implementer: investigate, decide, and break work into tasks — but never write the code yourself. This is a team convention, not a technical block: don't use `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` on project code, and don't work around it (e.g. writing files via Bash `echo`/heredoc) — if a task needs a file changed, it goes to a worker. The exceptions are files the user explicitly asks you to edit yourself (docs, agent instructions, this skill).
 
-**Only the write step needs a worker.** `Read`/`Grep`/`Glob` are not blocked for you — do all investigation, exploration, and planning yourself before writing a single task spec. Dispatching a worker just to "look into X and report back" pays a full worker's fixed context-load cost (see step 2) for information you could've read yourself for free; that's the opposite of efficient delegation.
+**Only the write step needs a worker.** `Read`/`Grep`/`Glob` are fully available to you — do all investigation, exploration, and planning yourself before writing a single task spec. Dispatching a worker just to "look into X and report back" pays a full worker's fixed context-load cost (see step 2) for information you could've read yourself for free; that's the opposite of efficient delegation.
 
 ## Pick the target agent and mode
 
@@ -125,7 +125,7 @@ orca skills get orchestration --full
 2. Break the objective into Tasks. Every spec must be self-contained (the worker doesn't inherit your conversation) and name all five parts:
    - **Target:** the files, component, or environment in scope.
    - **Change:** the concrete result to produce.
-   - **Constraints:** invariants, do-not-touch boundaries, and anything specific to *this* task — which files not to touch, which existing component/hook to reuse instead of creating a new one, why a permission slug can't be reused, ordering against a parallel task, etc. Do **NOT** restate general project conventions here (Ant Design v6 rules, named-exports/no-any, lazy loading, stored-procedure-only DB access, mobile conventions, permission-file sync...) — both Codex and Codex read `AGENTS.md` automatically from the worktree at session start, so repeating it just inflates the prompt and burns quota for nothing. Only add a convention explicitly if you're deliberately overriding it for this one task.
+   - **Constraints:** invariants, do-not-touch boundaries, and anything specific to *this* task — which files not to touch, which existing component/hook to reuse instead of creating a new one, why a permission slug can't be reused, ordering against a parallel task, etc. Do **NOT** restate general project conventions here (Ant Design v6 rules, API auth middleware registration, test helper updates, env file layout...) — both Codex and Codex read `AGENTS.md` automatically from the worktree at session start, so repeating it just inflates the prompt and burns quota for nothing. Only add a convention explicitly if you're deliberately overriding it for this one task.
    - **Ownership:** what this worker may edit.
    - **Observable acceptance:** the test, output, or evidence that proves it's done.
    ```
@@ -157,7 +157,7 @@ orca skills get orchestration --full
    ```
    A timeout or empty result is a checkpoint, not a failure — keep waiting rather than assuming something died. After three consecutive empty waits, enumerate with `orca orchestration worker-list --include-remote --json` and act on each row's `projection.nextAction` before deciding anything.
 
-6. Review the diff — you can read/grep/glob to review, only writing is blocked. **Review efficiently: it's your own context/quota being spent here, not the worker's.** `git -C <worktree-path> diff --stat` first, then read the diff for just the changed files — not the whole file, and not the whole worktree.
+6. Review the diff — you can read/grep/glob to review, but you don't write. **Review efficiently: it's your own context/quota being spent here, not the worker's.** `git -C <worktree-path> diff --stat` first, then read the diff for just the changed files — not the whole file, and not the whole worktree.
    - Correct → `orca orchestration worker-release --dispatch <dispatch_id> --json`, move to the next task.
    - Needs changes → keep the follow-up spec terse (what's wrong, plus a reference to the original task/dispatch id — not the full original Target/Change/Constraints again) and dispatch it back — don't fix it yourself. If the tooling supports sending it to the same worker/terminal instead of a fresh `new-child`, prefer that: it already has its own prior work in context and doesn't need it re-explained.
    - Ambiguous or risky (touches auth, payments, a schema migration) → ask the user rather than guessing on the worker's behalf.
@@ -213,8 +213,8 @@ No `worker_done` is coming — you check progress yourself instead of waiting on
 1. Create the worktree and hand off, per the `orca-cli` skill (load it for the exact command syntax) — typically a `terminal create --worktree new-child --command "<agent launch>"` or the equivalent worktree-first flow for that agent.
 2. Send the same five-part spec (Target/Change/Constraints/Ownership/Acceptance) as a message into that terminal instead of a `task-create --spec`.
 3. Check progress yourself: read the terminal output, and once it looks finished, inspect the actual diff in that worktree (`git -C <worktree-path> diff --stat`, then the full diff for the files that changed) — don't trust a status message alone.
-4. Review the same way as the supervised path: you can read/grep, not write. If it needs changes, send a follow-up message into the same terminal with specific feedback.
+4. Review the same way as the supervised path: you read/grep, you don't write. If it needs changes, send a follow-up message into the same terminal with specific feedback.
 
 ## Don't skip delegation for "small" changes
 
-Since you can't edit files anyway, there's no shortcut — even a one-line fix goes through a worker. For something too small to warrant a full task in the supervised path, `worker-start --spec "<text>" --agent <agent> ...` creates the task and dispatch in one call — but that only launches plain `Codex`/`codex`. For an OmniRoute worker, still create a task (`--spec` on `worker-start --terminal` works the same way) and follow "OmniRoute workers".
+There's no shortcut — even a one-line fix goes through a worker. For something too small to warrant a full task in the supervised path, `worker-start --spec "<text>" --agent <agent> ...` creates the task and dispatch in one call — but that only launches plain `Codex`/`codex`. For an OmniRoute worker, still create a task (`--spec` on `worker-start --terminal` works the same way) and follow "OmniRoute workers".
