@@ -1,50 +1,52 @@
-import { Hono } from 'hono'
-import { cors } from 'hono/cors'
-import type { Bindings } from './types/env'
-import { requireAuth, requireAdmin } from './core/auth-middleware'
-import { authController } from './modules/core/auth.controller'
-import { userController } from './modules/core/user.controller'
-import { inventoryController } from './modules/inventory/inventory.controller'
-import { salesController } from './modules/sales/sales.controller'
-import { financeController } from './modules/finance/finance.controller'
-import { historyController } from './modules/history/history.controller'
+import { cors } from "@elysiajs/cors";
+import { Elysia } from "elysia";
+import { configServer } from "./config";
+import { storage, type Storage } from "./core/storage";
+import { db, type DB } from "./db/connection";
+import { createAuthRoutes } from "./modules/core/auth.routes";
+import { createUserRoutes } from "./modules/core/user.routes";
+import { createFinanceRoutes } from "./modules/finance/finance.routes";
+import { createHistoryRoutes } from "./modules/history/history.routes";
+import { createInventoryRoutes } from "./modules/inventory/inventory.routes";
+import { createSalesRoutes } from "./modules/sales/sales.routes";
 
-const app = new Hono<{ Bindings: Bindings }>()
+const origins = [configServer.server.domainFrontend];
+if (!configServer.server.isProduction) origins.push("http://localhost:5003");
 
-app.use('*', cors())
+export function createApp(database: DB = db, objectStorage: Storage = storage) {
+  return new Elysia()
+    .use(
+      cors({
+        origin: [...new Set(origins)],
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: ["Authorization", "Content-Type"],
+      }),
+    )
+    .onError({ as: "global" }, ({ code, error, status }) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (code === "VALIDATION" || code === "PARSE")
+        return status(400, { message });
+      if (code === "NOT_FOUND") return status(404, { message: "Not Found" });
+      console.error("[API Error]", message);
+      return status(500, { error: message });
+    })
+    .get("/", () => "Curvystyle API - Online")
+    .get("/files/*", async ({ params }) => {
+      const object = await objectStorage.getObject(params["*"]);
+      if (!object) return new Response("Not found", { status: 404 });
+      return new Response(object.body, {
+        headers: {
+          "Content-Type": object.contentType ?? "application/octet-stream",
+          "Cache-Control": "public, max-age=31536000",
+        },
+      });
+    })
+    .use(createAuthRoutes(database))
+    .use(createUserRoutes(database))
+    .use(createInventoryRoutes(database, objectStorage))
+    .use(createSalesRoutes(database))
+    .use(createFinanceRoutes(database))
+    .use(createHistoryRoutes(database));
+}
 
-app.get('/', (c) => c.text('Curvystyle API - Online'))
-
-app.get('/files/*', async (c) => {
-  const key = c.req.param('*')
-  const object = await c.env.R2.get(key)
-  if (!object) return c.text('Not found', 404)
-  return new Response(object.body as BodyInit, {
-    headers: {
-      'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
-      'Cache-Control': 'public, max-age=31536000',
-    },
-  })
-})
-
-app.use('/auth/register', requireAdmin)
-app.use('/auth/generate-password', requireAdmin)
-app.use('/users/*', requireAdmin)
-app.use('/inventory/*', requireAuth)
-app.use('/sales/*', requireAuth)
-app.use('/finance/*', requireAuth)
-app.use('/history/*', requireAuth)
-
-app.route('/auth', authController)
-app.route('/users', userController)
-app.route('/inventory', inventoryController)
-app.route('/sales', salesController)
-app.route('/finance', financeController)
-app.route('/history', historyController)
-
-app.onError((err, c) => {
-  console.error('[API Error]', err.message)
-  return c.json({ error: err.message }, 500)
-})
-
-export default app
+export const app = createApp();

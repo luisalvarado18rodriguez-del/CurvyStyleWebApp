@@ -24,6 +24,7 @@ env.TZ = timezone;
 
 export const configServer = {
   server: {
+    isProduction: env.NODE_ENV === "production",
     port: numberEnv(env.PORT, 3000),
     teamName: env.TEAM_NAME || "CurvyStyle",
     timezone,
