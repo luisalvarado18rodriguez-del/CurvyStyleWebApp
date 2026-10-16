@@ -1,0 +1,9 @@
+node_modules
+.env*
+graphify-out
+.git
+.gitignore
+.github
+apps/web
+README.md
+docs
