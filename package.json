@@ -14,7 +14,9 @@
     "test": "turbo run test:run",
     "lint": "turbo run lint",
     "db:migrate": "turbo run db:migrate --filter=cs-api",
-    "db:seed": "turbo run db:seed --filter=cs-api"
+    "db:seed": "turbo run db:seed --filter=cs-api",
+    "db:create-admin": "bun run --cwd apps/api db:create-admin",
+    "db:purge-sessions": "bun run --cwd apps/api db:purge-sessions"
   },
   "packageManager": "bun@1.3.13",
   "devDependencies": {
