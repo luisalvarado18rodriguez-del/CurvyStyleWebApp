@@ -1,10 +1,10 @@
-import { getAuthHeaders as getHeaders } from '../../../lib/auth';
+import { apiFetch, getAuthHeaders as getHeaders } from '../../../lib/auth';
 const API_URL = '/api/history';
 
 
 export const historyService = {
   getMovements: async () => {
-    const response = await fetch(`${API_URL}/movements`, {
+    const response = await apiFetch(`${API_URL}/movements`, {
       headers: getHeaders()
     });
     if (!response.ok) {

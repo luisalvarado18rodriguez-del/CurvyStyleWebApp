@@ -1,10 +1,10 @@
-import { getAuthHeaders as getHeaders } from '../../../lib/auth';
+import { apiFetch, getAuthHeaders as getHeaders } from '../../../lib/auth';
 const API_URL = '/api/users';
 
 
 export const userService = {
     getUsers: async () => {
-        const response = await fetch(API_URL, {
+        const response = await apiFetch(API_URL, {
             headers: getHeaders()
         });
         if (!response.ok) throw new Error('Error fetching users');
@@ -12,7 +12,7 @@ export const userService = {
     },
 
     createUser: async (data: any) => {
-        const response = await fetch(API_URL, {
+        const response = await apiFetch(API_URL, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -25,7 +25,7 @@ export const userService = {
     },
 
     updateUser: async (id: number, data: any) => {
-        const response = await fetch(`${API_URL}/${id}`, {
+        const response = await apiFetch(`${API_URL}/${id}`, {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -38,7 +38,7 @@ export const userService = {
     },
 
     deleteUser: async (id: number) => {
-        const response = await fetch(`${API_URL}/${id}`, {
+        const response = await apiFetch(`${API_URL}/${id}`, {
             method: 'DELETE',
             headers: getHeaders(),
         });
@@ -47,7 +47,7 @@ export const userService = {
     },
 
     generatePassword: async () => {
-        const response = await fetch('/api/auth/generate-password', { headers: getHeaders() });
+        const response = await apiFetch('/api/auth/generate-password', { headers: getHeaders() });
         if (!response.ok) throw new Error('Error generating password');
         const data = await response.json();
         return data.password;

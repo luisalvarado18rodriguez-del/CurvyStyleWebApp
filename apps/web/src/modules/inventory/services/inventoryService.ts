@@ -1,22 +1,22 @@
-import { getAuthHeaders as getHeaders } from '../../../lib/auth';
+import { apiFetch, getAuthHeaders as getHeaders } from '../../../lib/auth';
 const API_URL = '/api/inventory';
 
 
 export const inventoryService = {
   getInventory: async () => {
-    const response = await fetch(API_URL, { headers: getHeaders() });
+    const response = await apiFetch(API_URL, { headers: getHeaders() });
     if (!response.ok) throw new Error('Error fetching inventory');
     return response.json();
   },
 
   getOrigins: async () => {
-    const response = await fetch(`${API_URL}/origins`, { headers: getHeaders() });
+    const response = await apiFetch(`${API_URL}/origins`, { headers: getHeaders() });
     if (!response.ok) throw new Error('Error fetching origins');
     return response.json();
   },
 
   createProduct: async (data: any) => {
-    const response = await fetch(API_URL, {
+    const response = await apiFetch(API_URL, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -29,7 +29,7 @@ export const inventoryService = {
   },
 
   updateProduct: async (id: number, data: any) => {
-    const response = await fetch(`${API_URL}/${id}`, {
+    const response = await apiFetch(`${API_URL}/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -42,7 +42,7 @@ export const inventoryService = {
   },
 
   adjustStock: async (data: { variantId: number; quantityChange: number; reason: string }) => {
-    const response = await fetch(`${API_URL}/adjust-stock`, {
+    const response = await apiFetch(`${API_URL}/adjust-stock`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -55,7 +55,7 @@ export const inventoryService = {
   },
 
   deleteProduct: async (id: number) => {
-    const response = await fetch(`${API_URL}/${id}`, {
+    const response = await apiFetch(`${API_URL}/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });

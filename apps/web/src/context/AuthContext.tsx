@@ -1,6 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { App } from 'antd';
-import { TOKEN_KEY } from '../lib/auth';
+import {
+  API_BASE,
+  apiFetch,
+  clearTokens,
+  getAccessToken,
+  logoutSession,
+  saveTokens,
+  setSessionExpiredHandler,
+  TOKEN_KEY,
+  type SessionTokens,
+} from '../lib/auth';
 
 interface User {
   id: number;
@@ -23,54 +33,52 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { message } = App.useApp();
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState<string | null>(getAccessToken());
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const verifySession = async () => {
-      if (token) {
-        try {
-          const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/auth/verify-token`, {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
+  const clearSession = () => {
+    setUser(null);
+    setToken(null);
+  };
 
+  useEffect(() => {
+    setSessionExpiredHandler(clearSession);
+    const verifySession = async () => {
+      if (getAccessToken()) {
+        try {
+          const response = await apiFetch(`${API_BASE}/auth/verify-token`, { method: 'POST' });
           if (response.ok) {
             const data = await response.json();
             setUser(data.user);
             setToken(data.token);
             localStorage.setItem(TOKEN_KEY, data.token);
           } else {
-            // Token expired or invalid
-            logout();
+            clearTokens();
+            clearSession();
           }
         } catch (error) {
           console.error('Error verifying token:', error);
-          // If server is down, we might not want to log out immediately if we want offline support, 
-          // but for now, let's keep it simple.
         }
       }
       setIsLoading(false);
     };
 
     verifySession();
-  }, [token]);
+  }, []);
 
   const login = async (email: string, password: string) => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/auth/login`, {
+      const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: SessionTokens & { user: User } = await response.json();
+        saveTokens(data);
         setUser(data.user);
         setToken(data.token);
-        localStorage.setItem(TOKEN_KEY, data.token);
         message.success('Bienvenido a CurvyStyle');
         return true;
       } else {
@@ -85,19 +93,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem(TOKEN_KEY);
+    clearSession();
+    void logoutSession();
   };
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      token, 
-      isAuthenticated: !!user, 
+    <AuthContext.Provider value={{
+      user,
+      token,
+      isAuthenticated: !!user,
       isLoading,
-      login, 
-      logout 
+      login,
+      logout
     }}>
       {children}
     </AuthContext.Provider>
