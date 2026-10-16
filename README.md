@@ -54,7 +54,7 @@ La semilla solo crea los métodos de pago, no hay usuarios. Para crear el primer
 
 | Comando | Descripción |
 |---|---|
-| `bun run dev` | API + Web con la TUI de Turbo (limpia los procesos al salir) |
+| `bun run dev` | API + Web con la TUI de Turbo (sin el sitio de docs) |
 | `bun run dev:api` | Solo la API |
 | `bun run dev:docs` | Sitio de documentación en http://localhost:3002 |
 | `bun run build` | Build de todos los workspaces |

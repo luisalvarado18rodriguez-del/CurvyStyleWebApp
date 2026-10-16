@@ -2,7 +2,6 @@
 node_modules/
 dist/
 .turbo/
-.wrangler/
 bun.lock
 apps/api/migrations/meta/
 .agents/
