@@ -1,5 +1,11 @@
+// Legacy controller bindings until the Elysia routes replace Hono in step B.
 export interface Bindings {
-  DB: D1Database
-  R2: R2Bucket
-  JWT_SECRET: string
+  DB: unknown;
+  R2: {
+    get(key: string): Promise<{
+      body: unknown;
+      httpMetadata?: { contentType?: string };
+    } | null>;
+  };
+  JWT_SECRET: string;
 }

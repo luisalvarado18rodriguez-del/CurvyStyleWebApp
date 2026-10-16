@@ -1,131 +1,147 @@
-import { env } from 'cloudflare:test'
-import coreSQL from '../../../migrations/0000_core.sql?raw'
-import inventorySQL from '../../../migrations/0001_inventory.sql?raw'
-import salesSQL from '../../../migrations/0002_sales.sql?raw'
-import financeSQL from '../../../migrations/0003_finance.sql?raw'
-import seedSQL from '../../../migrations/seed.sql?raw'
-import { createDb } from '../../db/config'
-import * as schema from '../../db/schema'
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { SQL } from "bun";
+import { drizzle } from "drizzle-orm/bun-sql";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+import type { PgDialect } from "drizzle-orm/pg-core";
+import { configServer } from "../../config";
+import { createPool, type DB } from "../../db/connection";
+import * as schema from "../../db/schema";
 
-export const getDb = () => createDb(env.DB)
+const testSchema = `test_${randomUUID().replaceAll("-", "")}`;
+const tableNames = [
+  "finance_reconciliations",
+  "finance_cash_transactions",
+  "finance_cash_sessions",
+  "sales_payments",
+  "sales_order_items",
+  "sales_orders",
+  "inventory_stock_movements",
+  "inventory_adjustments",
+  "inventory_product_variants",
+  "inventory_products",
+  "inventory_origins",
+  "inventory_categories",
+  "core_users",
+  "sales_payment_methods",
+] as const;
 
-// D1 exec fails on SQL that starts with comments — strip them first
-function stripComments(sql: string): string {
-  return sql
-    .replace(/--[^\r\n]*/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-}
+let pool: SQL;
+let database: DB;
 
-async function execStatements(sql: string): Promise<void> {
-  const statements = stripComments(sql)
-    .split(';')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-  for (const stmt of statements) {
-    await env.DB.prepare(stmt).run()
-  }
+export function getDb(): DB {
+  return database;
 }
 
 export async function applySchema(): Promise<void> {
-  for (const sql of [coreSQL, inventorySQL, salesSQL, financeSQL]) {
-    await execStatements(sql)
+  if (["localhost", "127.0.0.1", "::1"].includes(configServer.db.host)) {
+    throw new Error("Las pruebas no pueden usar PostgreSQL local");
   }
+  pool = createPool(1, testSchema);
+  await pool.unsafe(`CREATE SCHEMA "${testSchema}"`);
+  database = drizzle({ client: pool, schema });
+  const migrations = readMigrationFiles({
+    migrationsFolder: join(import.meta.dir, "../../../migrations"),
+  });
+  const isolated = migrations.map((migration) => ({
+    ...migration,
+    sql: migration.sql.map((statement) =>
+      statement.replaceAll('"public".', `"${testSchema}".`),
+    ),
+  }));
+  const migrationDb = database as unknown as {
+    dialect: PgDialect;
+    session: Parameters<PgDialect["migrate"]>[1];
+  };
+  await migrationDb.dialect.migrate(isolated, migrationDb.session, {
+    migrationsFolder: join(import.meta.dir, "../../../migrations"),
+    migrationsSchema: testSchema,
+  });
+}
+
+export async function disposeTestDb(): Promise<void> {
+  await pool.unsafe(`DROP SCHEMA "${testSchema}" CASCADE`);
+  await pool.close();
 }
 
 export async function applySeed(): Promise<void> {
-  await execStatements(seedSQL)
+  await database
+    .insert(schema.salesPaymentMethods)
+    .values([
+      { name: "Efectivo", requiresReference: false },
+      { name: "Yape/Plin", requiresReference: true },
+      { name: "POS Niubiz", requiresReference: true },
+    ])
+    .onConflictDoNothing({ target: schema.salesPaymentMethods.name });
 }
 
 export async function clearData(): Promise<void> {
-  // Delete in reverse FK dependency order
-  const tables = [
-    'finance_reconciliations',
-    'finance_cash_transactions',
-    'finance_cash_sessions',
-    'sales_payments',
-    'sales_order_items',
-    'sales_orders',
-    'inventory_stock_movements',
-    'inventory_adjustments',
-    'inventory_product_variants',
-    'inventory_products',
-    'inventory_origins',
-    'inventory_categories',
-    'core_users',
-    'sales_payment_methods',
-  ]
-  for (const table of tables) {
-    await env.DB.prepare(`DELETE FROM "${table}"`).run()
-  }
-  // Reset autoincrement counters so IDs are predictable after re-seed
-  try {
-    await env.DB.prepare('DELETE FROM sqlite_sequence').run()
-  } catch {
-    // sqlite_sequence may not exist before first insert
-  }
+  await pool.unsafe(
+    `TRUNCATE ${tableNames.map((name) => `"${name}"`).join(", ")} RESTART IDENTITY`,
+  );
 }
 
 export async function insertTestUser(
-  overrides: Partial<typeof schema.coreUsers.$inferInsert> = {}
+  overrides: Partial<typeof schema.coreUsers.$inferInsert> = {},
 ): Promise<typeof schema.coreUsers.$inferSelect> {
-  const [user] = await getDb()
+  const [user] = await database
     .insert(schema.coreUsers)
     .values({
-      email: 'test@curvystyle.com',
-      passwordHash: 'test:hash',
-      fullName: 'Test User',
-      role: 'admin',
+      email: "test@curvystyle.com",
+      passwordHash: "test:hash",
+      fullName: "Test User",
+      role: "admin",
       ...overrides,
     })
-    .returning()
-  return user
+    .returning();
+  return user;
 }
 
-// Creates a user with a real PBKDF2 hash — use when testing login/password verification
 export async function insertTestUserWithPassword(
   plainPassword: string,
-  overrides: Partial<typeof schema.coreUsers.$inferInsert> = {}
+  overrides: Partial<typeof schema.coreUsers.$inferInsert> = {},
 ): Promise<typeof schema.coreUsers.$inferSelect> {
-  const { hashPassword } = await import('../../core/password')
-  const passwordHash = await hashPassword(plainPassword)
-  return insertTestUser({ passwordHash, ...overrides })
+  const { hashPassword } = await import("../../core/password");
+  return insertTestUser({
+    passwordHash: await hashPassword(plainPassword),
+    ...overrides,
+  });
 }
 
 export async function insertTestVariant(stock = 10): Promise<{
-  product: typeof schema.inventoryProducts.$inferSelect
-  variant: typeof schema.inventoryProductVariants.$inferSelect
+  product: typeof schema.inventoryProducts.$inferSelect;
+  variant: typeof schema.inventoryProductVariants.$inferSelect;
 }> {
-  const db = getDb()
-  const [product] = await db
+  const [product] = await database
     .insert(schema.inventoryProducts)
-    .values({ name: 'Test Product' })
-    .returning()
-  const [variant] = await db
+    .values({ name: "Test Product" })
+    .returning();
+  const [variant] = await database
     .insert(schema.inventoryProductVariants)
     .values({
       productId: product.id,
-      barcode: 'TEST-001',
-      size: 'M',
-      price: 50.0,
-      cost: 25.0,
+      barcode: "TEST-001",
+      size: "M",
+      price: 50,
+      cost: 25,
       stock,
     })
-    .returning()
-  return { product, variant }
+    .returning();
+  return { product, variant };
 }
 
 export async function insertTestSession(
   userId: number,
-  openingBalance = 100
+  openingBalance = 100,
 ): Promise<typeof schema.financeCashSessions.$inferSelect> {
-  const [session] = await getDb()
+  const [session] = await database
     .insert(schema.financeCashSessions)
     .values({
       userId,
       openingBalance,
       expectedBalance: openingBalance,
-      status: 'open',
+      status: "open",
     })
-    .returning()
-  return session
+    .returning();
+  return session;
 }

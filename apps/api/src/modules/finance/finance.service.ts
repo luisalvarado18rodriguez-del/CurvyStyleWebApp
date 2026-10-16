@@ -1,143 +1,224 @@
-import type { DB } from '../../db/config'
-import * as schema from '../../db/schema'
-import { eq, and, sql } from 'drizzle-orm'
+import type { DB } from "../../db/connection";
+import * as schema from "../../db/schema";
+import { eq, and, sql } from "drizzle-orm";
+
+type Transaction = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type ReconciliationInput = {
+  sessionId: number;
+  countedCash: number;
+  countedYape: number;
+  countedCard: number;
+  observation?: string;
+};
+
+async function getSystemTotals(tx: Transaction, openedAt: Date) {
+  const payments = await tx
+    .select({
+      methodName: schema.salesPaymentMethods.name,
+      amount: schema.salesPayments.amount,
+    })
+    .from(schema.salesPayments)
+    .innerJoin(
+      schema.salesOrders,
+      eq(schema.salesPayments.orderId, schema.salesOrders.id),
+    )
+    .innerJoin(
+      schema.salesPaymentMethods,
+      eq(schema.salesPayments.methodId, schema.salesPaymentMethods.id),
+    )
+    .where(sql`${schema.salesOrders.createdAt} >= ${openedAt}`);
+
+  const totals = { cash: 0, yape: 0, card: 0 };
+  for (const payment of payments) {
+    if (payment.methodName === "Efectivo") totals.cash += payment.amount;
+    else if (payment.methodName === "Yape/Plin") totals.yape += payment.amount;
+    else if (payment.methodName === "POS Niubiz") totals.card += payment.amount;
+  }
+  return totals;
+}
+
+function reconciliationResult(
+  id: number,
+  data: ReconciliationInput,
+  system: { cash: number; yape: number; card: number },
+) {
+  const counted = {
+    cash: data.countedCash,
+    yape: data.countedYape,
+    card: data.countedCard,
+  };
+  return {
+    success: true,
+    reconciliationId: id,
+    counted,
+    system,
+    difference: {
+      cash: counted.cash - system.cash,
+      yape: counted.yape - system.yape,
+      card: counted.card - system.card,
+    },
+  };
+}
+
+async function assertOpenSession(
+  tx: Transaction,
+  sessionId: number,
+): Promise<void> {
+  const [existing] = await tx
+    .select({ id: schema.financeCashSessions.id })
+    .from(schema.financeCashSessions)
+    .where(
+      and(
+        eq(schema.financeCashSessions.id, sessionId),
+        eq(schema.financeCashSessions.status, "open"),
+      ),
+    );
+  if (!existing)
+    throw new Error(`La sesión de caja con ID ${sessionId} no está abierta`);
+}
 
 export const financeService = {
-  openSession: async (db: DB, data: { userId: number; openingBalance: number }) => {
+  openSession: async (
+    db: DB,
+    data: { userId: number; openingBalance: number },
+  ) => {
     const existing = await db
       .select({ id: schema.financeCashSessions.id })
       .from(schema.financeCashSessions)
-      .where(and(
-        eq(schema.financeCashSessions.userId, data.userId),
-        eq(schema.financeCashSessions.status, 'open')
-      ))
+      .where(
+        and(
+          eq(schema.financeCashSessions.userId, data.userId),
+          eq(schema.financeCashSessions.status, "open"),
+        ),
+      );
 
-    if (existing.length > 0) throw new Error('El usuario ya tiene una sesión de caja abierta')
+    if (existing.length > 0)
+      throw new Error("El usuario ya tiene una sesión de caja abierta");
 
-    const [session] = await db.insert(schema.financeCashSessions).values({
-      userId: data.userId,
-      openingBalance: data.openingBalance,
-      expectedBalance: data.openingBalance,
-      status: 'open',
-    }).returning()
+    const [session] = await db
+      .insert(schema.financeCashSessions)
+      .values({
+        userId: data.userId,
+        openingBalance: data.openingBalance,
+        expectedBalance: data.openingBalance,
+        status: "open",
+      })
+      .returning();
 
-    return { success: true, sessionId: session.id, openedAt: session.openedAt, openingBalance: session.openingBalance, status: 'open' }
+    return {
+      success: true,
+      sessionId: session.id,
+      openedAt: session.openedAt,
+      openingBalance: session.openingBalance,
+      status: "open",
+    };
   },
 
   getActiveSession: async (db: DB, userId: number) => {
     const [session] = await db
       .select()
       .from(schema.financeCashSessions)
-      .where(and(
-        eq(schema.financeCashSessions.userId, userId),
-        eq(schema.financeCashSessions.status, 'open')
-      ))
-    return session ?? null
+      .where(
+        and(
+          eq(schema.financeCashSessions.userId, userId),
+          eq(schema.financeCashSessions.status, "open"),
+        ),
+      );
+    return session ?? null;
   },
 
-  closeSession: async (db: DB, data: { sessionId: number; actualBalance: number; notes?: string }) => {
-    const [session] = await db
-      .select({ expectedBalance: schema.financeCashSessions.expectedBalance })
-      .from(schema.financeCashSessions)
-      .where(eq(schema.financeCashSessions.id, data.sessionId))
+  closeSession: async (
+    db: DB,
+    data: { sessionId: number; actualBalance: number; notes?: string },
+  ) => {
+    return db.transaction(async (tx) => {
+      const [session] = await tx
+        .select({ expectedBalance: schema.financeCashSessions.expectedBalance })
+        .from(schema.financeCashSessions)
+        .where(eq(schema.financeCashSessions.id, data.sessionId));
 
-    if (!session) throw new Error('Sesión no encontrada')
+      if (!session) throw new Error("Sesión no encontrada");
 
-    const difference = data.actualBalance - session.expectedBalance
-    const [updated] = await db
-      .update(schema.financeCashSessions)
-      .set({
-        status: 'closed',
-        closedAt: new Date().toISOString(),
-        actualBalance: data.actualBalance,
-        difference,
-        notes: data.notes ?? null,
-      })
-      .where(eq(schema.financeCashSessions.id, data.sessionId))
-      .returning()
-    return updated
+      const difference = data.actualBalance - session.expectedBalance;
+      const [updated] = await tx
+        .update(schema.financeCashSessions)
+        .set({
+          status: "closed",
+          closedAt: new Date(),
+          actualBalance: data.actualBalance,
+          difference,
+          notes: data.notes ?? null,
+        })
+        .where(eq(schema.financeCashSessions.id, data.sessionId))
+        .returning();
+      return updated;
+    });
   },
 
-  addTransaction: async (db: DB, data: { sessionId: number; type: 'ingreso' | 'egreso'; amount: number; reason: string }) => {
-    const [existing] = await db
-      .select({ id: schema.financeCashSessions.id })
-      .from(schema.financeCashSessions)
-      .where(and(
-        eq(schema.financeCashSessions.id, data.sessionId),
-        eq(schema.financeCashSessions.status, 'open')
-      ))
+  addTransaction: async (
+    db: DB,
+    data: {
+      sessionId: number;
+      type: "ingreso" | "egreso";
+      amount: number;
+      reason: string;
+    },
+  ) => {
+    return db.transaction(async (tx) => {
+      await assertOpenSession(tx, data.sessionId);
+      const [transaction] = await tx
+        .insert(schema.financeCashTransactions)
+        .values({
+          sessionId: data.sessionId,
+          type: data.type,
+          amount: data.amount,
+          reason: data.reason,
+        })
+        .returning();
 
-    if (!existing) throw new Error(`La sesión de caja con ID ${data.sessionId} no está abierta`)
+      const delta = data.type === "ingreso" ? data.amount : -data.amount;
+      await tx
+        .update(schema.financeCashSessions)
+        .set({ expectedBalance: sql`expected_balance + ${delta}` })
+        .where(eq(schema.financeCashSessions.id, data.sessionId));
 
-    const [transaction] = await db.insert(schema.financeCashTransactions).values({
-      sessionId: data.sessionId,
-      type: data.type,
-      amount: data.amount,
-      reason: data.reason,
-    }).returning()
-
-    const delta = data.type === 'ingreso' ? data.amount : -data.amount
-    await db
-      .update(schema.financeCashSessions)
-      .set({ expectedBalance: sql`expected_balance + ${delta}` })
-      .where(eq(schema.financeCashSessions.id, data.sessionId))
-
-    return { success: true, transactionId: transaction.id, type: data.type, amount: data.amount, reason: data.reason }
+      return {
+        success: true,
+        transactionId: transaction.id,
+        type: data.type,
+        amount: data.amount,
+        reason: data.reason,
+      };
+    });
   },
 
-  createReconciliation: async (db: DB, data: {
-    sessionId: number
-    countedCash: number
-    countedYape: number
-    countedCard: number
-    observation?: string
-  }) => {
-    const [session] = await db
-      .select({ openedAt: schema.financeCashSessions.openedAt })
-      .from(schema.financeCashSessions)
-      .where(eq(schema.financeCashSessions.id, data.sessionId))
+  createReconciliation: async (db: DB, data: ReconciliationInput) => {
+    return db.transaction(async (tx) => {
+      const [session] = await tx
+        .select({ openedAt: schema.financeCashSessions.openedAt })
+        .from(schema.financeCashSessions)
+        .where(eq(schema.financeCashSessions.id, data.sessionId));
 
-    if (!session) throw new Error(`Sesión ${data.sessionId} no encontrada`)
+      if (!session) throw new Error(`Sesión ${data.sessionId} no encontrada`);
 
-    const payments = await db
-      .select({
-        methodName: schema.salesPaymentMethods.name,
-        amount: schema.salesPayments.amount,
-      })
-      .from(schema.salesPayments)
-      .innerJoin(schema.salesOrders, eq(schema.salesPayments.orderId, schema.salesOrders.id))
-      .innerJoin(schema.salesPaymentMethods, eq(schema.salesPayments.methodId, schema.salesPaymentMethods.id))
-      .where(sql`${schema.salesOrders.createdAt} >= ${session.openedAt}`)
+      const system = await getSystemTotals(tx, session.openedAt);
 
-    let systemCash = 0, systemYape = 0, systemCard = 0
-    for (const p of payments) {
-      if (p.methodName === 'Efectivo') systemCash += p.amount
-      else if (p.methodName === 'Yape/Plin') systemYape += p.amount
-      else if (p.methodName === 'POS Niubiz') systemCard += p.amount
-    }
+      const [recon] = await tx
+        .insert(schema.financeReconciliations)
+        .values({
+          sessionId: data.sessionId,
+          countedCash: data.countedCash,
+          countedYape: data.countedYape,
+          countedCard: data.countedCard,
+          systemCash: system.cash,
+          systemYape: system.yape,
+          systemCard: system.card,
+          observation: data.observation ?? null,
+        })
+        .returning();
 
-    const [recon] = await db.insert(schema.financeReconciliations).values({
-      sessionId: data.sessionId,
-      countedCash: data.countedCash,
-      countedYape: data.countedYape,
-      countedCard: data.countedCard,
-      systemCash,
-      systemYape,
-      systemCard,
-      observation: data.observation ?? null,
-    }).returning()
-
-    return {
-      success: true,
-      reconciliationId: recon.id,
-      counted: { cash: data.countedCash, yape: data.countedYape, card: data.countedCard },
-      system: { cash: systemCash, yape: systemYape, card: systemCard },
-      difference: {
-        cash: data.countedCash - systemCash,
-        yape: data.countedYape - systemYape,
-        card: data.countedCard - systemCard,
-      },
-    }
+      return reconciliationResult(recon.id, data, system);
+    });
   },
 
   getSessions: async (db: DB) => {
@@ -156,7 +237,10 @@ export const financeService = {
         notes: schema.financeCashSessions.notes,
       })
       .from(schema.financeCashSessions)
-      .leftJoin(schema.coreUsers, eq(schema.financeCashSessions.userId, schema.coreUsers.id))
-      .orderBy(sql`${schema.financeCashSessions.openedAt} DESC`)
+      .leftJoin(
+        schema.coreUsers,
+        eq(schema.financeCashSessions.userId, schema.coreUsers.id),
+      )
+      .orderBy(sql`${schema.financeCashSessions.openedAt} DESC`);
   },
-}
+};

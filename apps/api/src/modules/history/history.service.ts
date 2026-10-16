@@ -1,6 +1,6 @@
-import type { DB } from '../../db/config'
-import * as schema from '../../db/schema'
-import { eq, sql } from 'drizzle-orm'
+import type { DB } from "../../db/connection";
+import * as schema from "../../db/schema";
+import { eq, sql } from "drizzle-orm";
 
 export const historyService = {
   getMovements: async (db: DB) => {
@@ -20,14 +20,23 @@ export const historyService = {
       .from(schema.inventoryStockMovements)
       .innerJoin(
         schema.inventoryProductVariants,
-        eq(schema.inventoryStockMovements.variantId, schema.inventoryProductVariants.id)
+        eq(
+          schema.inventoryStockMovements.variantId,
+          schema.inventoryProductVariants.id,
+        ),
       )
       .innerJoin(
         schema.inventoryProducts,
-        eq(schema.inventoryProductVariants.productId, schema.inventoryProducts.id)
+        eq(
+          schema.inventoryProductVariants.productId,
+          schema.inventoryProducts.id,
+        ),
       )
-      .leftJoin(schema.coreUsers, eq(schema.inventoryStockMovements.userId, schema.coreUsers.id))
+      .leftJoin(
+        schema.coreUsers,
+        eq(schema.inventoryStockMovements.userId, schema.coreUsers.id),
+      )
       .orderBy(sql`${schema.inventoryStockMovements.createdAt} DESC`)
-      .limit(500)
+      .limit(500);
   },
-}
+};

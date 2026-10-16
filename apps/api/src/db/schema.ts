@@ -1,156 +1,221 @@
-import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core'
-import { sql } from 'drizzle-orm'
+import {
+  pgTable,
+  text,
+  integer,
+  serial,
+  boolean,
+  numeric,
+  timestamp,
+  index,
+  uniqueIndex,
+  check,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
-const now = sql`(datetime('now'))`
+// CHECK keeps the role constraint inside each test schema.
+const money = (name: string) =>
+  numeric(name, { precision: 12, scale: 2, mode: "number" });
+const dateTime = (name: string) => timestamp(name, { withTimezone: true });
 
 // ─── CORE ─────────────────────────────────────────────────────────────────────
 
-export const coreUsers = sqliteTable('core_users', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
-  fullName: text('full_name').notNull(),
-  role: text('role', { enum: ['admin', 'seller'] }).notNull().default('seller'),
-  enable: integer('enable', { mode: 'boolean' }).notNull().default(true),
-  createdAt: text('created_at').notNull().default(now),
-  updatedAt: text('updated_at').notNull().default(now),
-})
+export const coreUsers = pgTable(
+  "core_users",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull().unique(),
+    passwordHash: text("password_hash").notNull(),
+    fullName: text("full_name").notNull(),
+    role: text("role", { enum: ["admin", "seller"] })
+      .notNull()
+      .default("seller"),
+    enable: boolean("enable").notNull().default(true),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+    updatedAt: dateTime("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_users_email").on(table.email),
+    check("core_users_role_check", sql`${table.role} IN ('admin', 'seller')`),
+  ],
+);
 
 // ─── INVENTORY ────────────────────────────────────────────────────────────────
 
-export const inventoryOrigins = sqliteTable('inventory_origins', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  name: text('name').notNull(),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const inventoryOrigins = pgTable("inventory_origins", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  createdAt: dateTime("created_at").notNull().defaultNow(),
+});
 
-export const inventoryCategories = sqliteTable('inventory_categories', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  name: text('name').notNull(),
-  description: text('description'),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const inventoryCategories = pgTable("inventory_categories", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  createdAt: dateTime("created_at").notNull().defaultNow(),
+});
 
-export const inventoryProducts = sqliteTable('inventory_products', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  name: text('name').notNull(),
-  description: text('description'),
-  originId: integer('origin_id').references(() => inventoryOrigins.id),
-  categoryId: integer('category_id').references(() => inventoryCategories.id),
-  category: text('category'),
-  imageUrl: text('image_url'),
-  deletedAt: text('deleted_at'),
-  createdAt: text('created_at').notNull().default(now),
-  updatedAt: text('updated_at').notNull().default(now),
-})
+export const inventoryProducts = pgTable("inventory_products", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  originId: integer("origin_id").references(() => inventoryOrigins.id),
+  categoryId: integer("category_id").references(() => inventoryCategories.id),
+  category: text("category"),
+  imageUrl: text("image_url"),
+  deletedAt: dateTime("deleted_at"),
+  createdAt: dateTime("created_at").notNull().defaultNow(),
+  updatedAt: dateTime("updated_at").notNull().defaultNow(),
+});
 
-export const inventoryProductVariants = sqliteTable('inventory_product_variants', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  productId: integer('product_id').notNull().references(() => inventoryProducts.id, { onDelete: 'cascade' }),
-  sku: text('sku'),
-  barcode: text('barcode').notNull(),
-  size: text('size').notNull(),
-  color: text('color'),
-  price: real('price').notNull().default(0),
-  cost: real('cost').notNull().default(0),
-  stock: integer('stock').notNull().default(0),
-  createdAt: text('created_at').notNull().default(now),
-  updatedAt: text('updated_at').notNull().default(now),
-})
+export const inventoryProductVariants = pgTable(
+  "inventory_product_variants",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => inventoryProducts.id, { onDelete: "cascade" }),
+    sku: text("sku"),
+    barcode: text("barcode").notNull(),
+    size: text("size").notNull(),
+    color: text("color"),
+    price: money("price").notNull().default(0),
+    cost: money("cost").notNull().default(0),
+    stock: integer("stock").notNull().default(0),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+    updatedAt: dateTime("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("idx_variants_product").on(table.productId)],
+);
 
-export const inventoryAdjustments = sqliteTable('inventory_adjustments', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  variantId: integer('variant_id').notNull().references(() => inventoryProductVariants.id, { onDelete: 'cascade' }),
-  userId: integer('user_id').references(() => coreUsers.id),
-  quantityChange: integer('quantity_change').notNull(),
-  reason: text('reason'),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const inventoryAdjustments = pgTable("inventory_adjustments", {
+  id: serial("id").primaryKey(),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => inventoryProductVariants.id, { onDelete: "cascade" }),
+  userId: integer("user_id").references(() => coreUsers.id),
+  quantityChange: integer("quantity_change").notNull(),
+  reason: text("reason"),
+  createdAt: dateTime("created_at").notNull().defaultNow(),
+});
 
-export const inventoryStockMovements = sqliteTable('inventory_stock_movements', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  variantId: integer('variant_id').notNull().references(() => inventoryProductVariants.id),
-  userId: integer('user_id').references(() => coreUsers.id),
-  type: text('type').notNull(),
-  quantity: integer('quantity').notNull(),
-  unitPrice: real('unit_price'),
-  referenceId: integer('reference_id'),
-  notes: text('notes'),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const inventoryStockMovements = pgTable(
+  "inventory_stock_movements",
+  {
+    id: serial("id").primaryKey(),
+    variantId: integer("variant_id")
+      .notNull()
+      .references(() => inventoryProductVariants.id),
+    userId: integer("user_id").references(() => coreUsers.id),
+    type: text("type").notNull(),
+    quantity: integer("quantity").notNull(),
+    unitPrice: money("unit_price"),
+    referenceId: integer("reference_id"),
+    notes: text("notes"),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("idx_movements_variant").on(table.variantId)],
+);
 
 // ─── SALES ────────────────────────────────────────────────────────────────────
 
-export const salesPaymentMethods = sqliteTable('sales_payment_methods', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  name: text('name').notNull(),
-  requiresReference: integer('requires_reference', { mode: 'boolean' }).notNull().default(false),
-  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
-})
+export const salesPaymentMethods = pgTable(
+  "sales_payment_methods",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    requiresReference: boolean("requires_reference").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (table) => [uniqueIndex("sales_payment_methods_name_unique").on(table.name)],
+);
 
-export const salesOrders = sqliteTable('sales_orders', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  userId: integer('user_id').references(() => coreUsers.id),
-  status: text('status').notNull().default('COMPLETED'),
-  subtotal: real('subtotal').notNull().default(0),
-  discount: real('discount').notNull().default(0),
-  total: real('total').notNull().default(0),
-  notes: text('notes'),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const salesOrders = pgTable(
+  "sales_orders",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => coreUsers.id),
+    status: text("status").notNull().default("COMPLETED"),
+    subtotal: money("subtotal").notNull().default(0),
+    discount: money("discount").notNull().default(0),
+    total: money("total").notNull().default(0),
+    notes: text("notes"),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("idx_orders_user").on(table.userId)],
+);
 
-export const salesOrderItems = sqliteTable('sales_order_items', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  orderId: integer('order_id').notNull().references(() => salesOrders.id, { onDelete: 'cascade' }),
-  variantId: integer('variant_id').notNull().references(() => inventoryProductVariants.id),
-  quantity: integer('quantity').notNull(),
-  unitPrice: real('unit_price').notNull(),
-  totalPrice: real('total_price').notNull(),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const salesOrderItems = pgTable("sales_order_items", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id")
+    .notNull()
+    .references(() => salesOrders.id, { onDelete: "cascade" }),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => inventoryProductVariants.id),
+  quantity: integer("quantity").notNull(),
+  unitPrice: money("unit_price").notNull(),
+  totalPrice: money("total_price").notNull(),
+  createdAt: dateTime("created_at").notNull().defaultNow(),
+});
 
-export const salesPayments = sqliteTable('sales_payments', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  orderId: integer('order_id').notNull().references(() => salesOrders.id, { onDelete: 'cascade' }),
-  methodId: integer('method_id').notNull().references(() => salesPaymentMethods.id),
-  amount: real('amount').notNull(),
-  reference: text('reference'),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const salesPayments = pgTable(
+  "sales_payments",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => salesOrders.id, { onDelete: "cascade" }),
+    methodId: integer("method_id")
+      .notNull()
+      .references(() => salesPaymentMethods.id),
+    amount: money("amount").notNull(),
+    reference: text("reference"),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("idx_payments_order").on(table.orderId)],
+);
 
 // ─── FINANCE ──────────────────────────────────────────────────────────────────
 
-export const financeCashSessions = sqliteTable('finance_cash_sessions', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  userId: integer('user_id').references(() => coreUsers.id),
-  openedAt: text('opened_at').notNull().default(now),
-  closedAt: text('closed_at'),
-  openingBalance: real('opening_balance').notNull().default(0),
-  expectedBalance: real('expected_balance').notNull().default(0),
-  actualBalance: real('actual_balance'),
-  difference: real('difference'),
-  status: text('status').notNull().default('open'),
-  notes: text('notes'),
-})
+export const financeCashSessions = pgTable(
+  "finance_cash_sessions",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => coreUsers.id),
+    openedAt: dateTime("opened_at").notNull().defaultNow(),
+    closedAt: dateTime("closed_at"),
+    openingBalance: money("opening_balance").notNull().default(0),
+    expectedBalance: money("expected_balance").notNull().default(0),
+    actualBalance: money("actual_balance"),
+    difference: money("difference"),
+    status: text("status").notNull().default("open"),
+    notes: text("notes"),
+  },
+  (table) => [index("idx_sessions_user").on(table.userId)],
+);
 
-export const financeCashTransactions = sqliteTable('finance_cash_transactions', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  sessionId: integer('session_id').notNull().references(() => financeCashSessions.id, { onDelete: 'cascade' }),
-  type: text('type').notNull(),
-  amount: real('amount').notNull(),
-  reason: text('reason').notNull(),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const financeCashTransactions = pgTable("finance_cash_transactions", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id")
+    .notNull()
+    .references(() => financeCashSessions.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  amount: money("amount").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: dateTime("created_at").notNull().defaultNow(),
+});
 
-export const financeReconciliations = sqliteTable('finance_reconciliations', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  sessionId: integer('session_id').notNull().references(() => financeCashSessions.id),
-  countedCash: real('counted_cash').notNull(),
-  countedYape: real('counted_yape').notNull(),
-  countedCard: real('counted_card').notNull(),
-  systemCash: real('system_cash').notNull(),
-  systemYape: real('system_yape').notNull(),
-  systemCard: real('system_card').notNull(),
-  observation: text('observation'),
-  createdAt: text('created_at').notNull().default(now),
-})
+export const financeReconciliations = pgTable("finance_reconciliations", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id")
+    .notNull()
+    .references(() => financeCashSessions.id),
+  countedCash: money("counted_cash").notNull(),
+  countedYape: money("counted_yape").notNull(),
+  countedCard: money("counted_card").notNull(),
+  systemCash: money("system_cash").notNull(),
+  systemYape: money("system_yape").notNull(),
+  systemCard: money("system_card").notNull(),
+  observation: text("observation"),
+  createdAt: dateTime("created_at").notNull().defaultNow(),
+});
