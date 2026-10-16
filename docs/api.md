@@ -50,8 +50,6 @@ El token se obtiene con `POST /auth/login` y se renueva con `POST /auth/refresh`
 
 **Logout:** `POST /auth/logout` revoca la sesión actual.
 
-> **Nota:** Actualmente los endpoints de usuarios e inventario no validan el token en el middleware de forma explícita (sin middleware `validateToken` en las rutas). Se asume autenticación en el cliente. Si se requiere protección, se puede agregar `validateToken` como middleware de Hono en cada router.
-
 ---
 
 ## Formato de Errores
