@@ -80,6 +80,10 @@ jobs:
         run: bun run build
         working-directory: apps/web
 
+      - name: Build Docs
+        run: bun run build
+        working-directory: apps/docs
+
   build-image:
     name: Build Docker Image
     needs: test
