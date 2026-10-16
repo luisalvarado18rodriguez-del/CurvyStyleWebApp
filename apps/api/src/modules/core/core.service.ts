@@ -2,6 +2,10 @@ import type { DB } from '../../db/config'
 import { coreUsers } from '../../db/schema'
 import { eq } from 'drizzle-orm'
 
+type CoreUser = typeof coreUsers.$inferSelect
+
+const omitPasswordHash = ({ passwordHash: _hash, ...user }: CoreUser) => user
+
 export const coreService = {
   getUserCredentials: async (db: DB, email: string) => {
     const [user] = await db.select({
@@ -41,7 +45,7 @@ export const coreService = {
       fullName: data.fullName,
       role: data.role || 'seller',
     }).returning()
-    return user
+    return omitPasswordHash(user)
   },
 
   saveUser: async (db: DB, data: any) => {
@@ -51,7 +55,7 @@ export const coreService = {
       fullName: data.full_name,
       role: data.role || 'seller',
     }).returning()
-    return user
+    return omitPasswordHash(user)
   },
 
   updateUser: async (db: DB, data: any) => {
@@ -62,7 +66,7 @@ export const coreService = {
     if (data.role !== undefined) updates.role = data.role
     if (data.enable !== undefined) updates.enable = data.enable
     const [user] = await db.update(coreUsers).set(updates).where(eq(coreUsers.id, data.id)).returning()
-    return user
+    return user ? omitPasswordHash(user) : user
   },
 
   deleteUser: async (db: DB, id: number) => {

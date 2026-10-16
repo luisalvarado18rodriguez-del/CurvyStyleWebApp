@@ -1,5 +1,8 @@
 import { env } from 'cloudflare:test'
-import initSQL from '../../../migrations/0000_init.sql?raw'
+import coreSQL from '../../../migrations/0000_core.sql?raw'
+import inventorySQL from '../../../migrations/0001_inventory.sql?raw'
+import salesSQL from '../../../migrations/0002_sales.sql?raw'
+import financeSQL from '../../../migrations/0003_finance.sql?raw'
 import seedSQL from '../../../migrations/seed.sql?raw'
 import { createDb } from '../../db/config'
 import * as schema from '../../db/schema'
@@ -24,7 +27,9 @@ async function execStatements(sql: string): Promise<void> {
 }
 
 export async function applySchema(): Promise<void> {
-  await execStatements(initSQL)
+  for (const sql of [coreSQL, inventorySQL, salesSQL, financeSQL]) {
+    await execStatements(sql)
+  }
 }
 
 export async function applySeed(): Promise<void> {

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Bindings } from './types/env'
+import { requireAuth, requireAdmin } from './core/auth-middleware'
 import { authController } from './modules/core/auth.controller'
 import { userController } from './modules/core/user.controller'
 import { inventoryController } from './modules/inventory/inventory.controller'
@@ -25,6 +26,14 @@ app.get('/files/*', async (c) => {
     },
   })
 })
+
+app.use('/auth/register', requireAdmin)
+app.use('/auth/generate-password', requireAdmin)
+app.use('/users/*', requireAdmin)
+app.use('/inventory/*', requireAuth)
+app.use('/sales/*', requireAuth)
+app.use('/finance/*', requireAuth)
+app.use('/history/*', requireAuth)
 
 app.route('/auth', authController)
 app.route('/users', userController)
