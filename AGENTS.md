@@ -92,5 +92,5 @@ Code changes in this repo follow the coordinator/worker flow described in `.agen
 
 ## Knowledge graph (graphify)
 
-The knowledge graph lives in `graphify-out/` and is **generated on each machine and not versioned** (it is git-ignored): a tracked, regenerated file would be modified after every commit. Ignore rules for what gets indexed live in `.graphifyignore`. Each contributor needs the CLI once: `pip install graphifyy`, then `graphify hook install` (rebuilds the graph after commits and checkouts) and `graphify update .` to build it the first time. `.claude/settings.json` calls `graphify` from PATH. Refresh manually with `graphify update .` (AST-only, no LLM cost).
+`graphify-out/` holds a committed knowledge graph (`graph.json`, `graph.html`, `GRAPH_REPORT.md`); the cache and dotfiles are ignored. Ignore rules for the graph live in `.graphifyignore`. Each contributor needs the CLI once: `pip install graphifyy`, then `graphify hook install` (rebuilds the graph after commits/checkouts and registers the `graph.json` merge driver, which is local to each clone). `.claude/settings.json` calls `graphify` from PATH. Refresh manually with `graphify update .` (AST-only, no LLM cost).
 

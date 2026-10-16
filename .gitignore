@@ -38,8 +38,12 @@ CLAUDE.local.md
 .claude/worktrees/
 .playwright-mcp/
 
-# Graphify: el grafo se genera en cada máquina (lo reconstruye el hook de git); no se versiona
-graphify-out/
+# Graphify: commit the graph, not the cache, per-machine manifest or internal dotfiles
+graphify-out/cache/
+graphify-out/manifest.json
+graphify-out/.*
+
+graphify-out/20*/
 
 # Docs site (Docusaurus)
 apps/docs/build
