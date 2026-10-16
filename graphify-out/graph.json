@@ -2046,6 +2046,18 @@
       "source_location": "L39"
     },
     {
+      "id": "agents_knowledge_graph_graphify",
+      "label": "Knowledge graph (graphify)",
+      "_origin": "ast",
+      "community": 13,
+      "community_name": "AGENTS.md",
+      "file_type": "document",
+      "node_kind": "heading",
+      "norm_label": "knowledge graph (graphify)",
+      "source_file": "AGENTS.md",
+      "source_location": "L80"
+    },
+    {
       "id": "agents_overview",
       "label": "Overview",
       "_origin": "ast",
@@ -8727,6 +8739,17 @@
       "weight": 1.0
     },
     {
+      "source": "agents_agents_md",
+      "target": "agents_knowledge_graph_graphify",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "AGENTS.md",
+      "source_location": "L80",
+      "weight": 1.0
+    },
+    {
       "source": "apps_api_migrations_0000_core",
       "target": "apps_api_migrations_0000_core_core_users",
       "relation": "contains",
@@ -12293,5 +12316,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "d329500df46a7b2be9303c6b4a04a6c9a2349c39"
+  "built_at_commit": "1c655b2a4d0d8df603f4cdcb389d633893c33ba3"
 }

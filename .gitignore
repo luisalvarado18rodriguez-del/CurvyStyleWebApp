@@ -47,3 +47,4 @@ graphify-out/cache/
 graphify-out/manifest.json
 graphify-out/.*
 
+graphify-out/20*/

@@ -1,16 +1,16 @@
 # Graph Report - curvystyle  (2026-10-15)
 
 ## Corpus Check
-- 79 files · ~40,101 words
+- 79 files · ~40,173 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 429 nodes · 644 edges · 28 communities (17 shown, 5 thin omitted)
+- 430 nodes · 645 edges · 28 communities (17 shown, 5 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 3 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d329500d`
+- Built from commit: `1c655b2a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -41,26 +41,26 @@
 ## God Nodes (most connected - your core abstractions)
 1. `compilerOptions` - 16 edges
 2. `useAuth()` - 13 edges
-3. `scripts` - 12 edges
-4. `Backend — Despliegue en Cloudflare Workers` - 12 edges
+3. `Backend — Despliegue en Cloudflare Workers` - 12 edges
+4. `scripts` - 12 edges
 5. `applySchema()` - 11 edges
 6. `applySeed()` - 11 edges
 7. `insertTestUser()` - 11 edges
 8. `scripts` - 11 edges
-9. `getDb()` - 10 edges
+9. `createDb()` - 10 edges
 10. `clearData()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `getDb()` --calls--> `createDb()`  [EXTRACTED]
-  apps/api/src/__tests__/helpers/db.ts → apps/api/src/db/config.ts
-- `bearer()` --calls--> `generateToken()`  [EXTRACTED]
-  apps/api/src/__tests__/integration/access-control.test.ts → apps/api/src/core/jwt.ts
-- `AppRoutes()` --calls--> `useAuth()`  [EXTRACTED]
-  apps/web/src/App.tsx → apps/web/src/context/AuthContext.tsx
 - `VariantsListProps` --references--> `Product`  [EXTRACTED]
   apps/web/src/modules/inventory/components/VariantsList.tsx → apps/web/src/types/index.ts
-- ``inventory_adjustments`` --references--> ``core_users``  [EXTRACTED]
-  apps/api/migrations/0001_inventory.sql → apps/api/migrations/0000_core.sql
+- `AppRoutes()` --calls--> `useAuth()`  [EXTRACTED]
+  apps/web/src/App.tsx → apps/web/src/context/AuthContext.tsx
+- `bearer()` --calls--> `generateToken()`  [EXTRACTED]
+  apps/api/src/__tests__/integration/access-control.test.ts → apps/api/src/core/jwt.ts
+- `getDb()` --calls--> `createDb()`  [EXTRACTED]
+  apps/api/src/__tests__/helpers/db.ts → apps/api/src/db/config.ts
+- `CartItem` --inherits--> `ProductVariant`  [EXTRACTED]
+  apps/web/src/modules/sales/pages/SalesPage.tsx → apps/web/src/types/index.ts
 
 ## Import Cycles
 - None detected.
@@ -120,8 +120,8 @@ Cohesion: 0.12
 Nodes (15): compilerOptions, lib, module, moduleResolution, noEmit, skipLibCheck, strict, target (+7 more)
 
 ### Community 13 - "AGENTS.md"
-Cohesion: 0.20
-Nodes (8): API architecture, CI / Deploy, Commands, Delegation, Environment, Overview, Testing quirks, Web architecture
+Cohesion: 0.18
+Nodes (9): API architecture, CI / Deploy, Commands, Delegation, Environment, Knowledge graph (graphify), Overview, Testing quirks (+1 more)
 
 ### Community 14 - "compilerOptions"
 Cohesion: 0.22
@@ -136,8 +136,8 @@ Cohesion: 0.40
 Nodes (3): __dirname, root, turbo
 
 ## Knowledge Gaps
-- **200 isolated node(s):** `name`, `version`, `dev`, `deploy`, `test` (+195 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 217 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **201 isolated node(s):** `Overview`, `Commands`, `Environment`, `API architecture`, `Testing quirks` (+196 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 218 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
@@ -148,9 +148,9 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `Curvystyle API — Documentación` connect `Curvystyle API — Documentación` to `Módulos`?**
   _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Why does `Backend — Despliegue en Cloudflare Workers` connect `Backend — Despliegue en Cloudflare Workers` to `Curvystyle API — Documentación`?**
-  _High betweenness centrality (0.013) - this node is a cross-community bridge._
-- **What connects `name`, `version`, `dev` to the rest of the system?**
-  _200 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _High betweenness centrality (0.012) - this node is a cross-community bridge._
+- **What connects `Overview`, `Commands`, `Environment` to the rest of the system?**
+  _201 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.083710407239819 - nodes in this community are weakly interconnected._
 - **Should `src/index.ts` be split into smaller, more focused modules?**
