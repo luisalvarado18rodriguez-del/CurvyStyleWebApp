@@ -1,0 +1,3 @@
+# Normalize line endings (the team works on Windows and CI runs on Linux)
+* text=auto
+graphify-out/graph.json merge=graphify
