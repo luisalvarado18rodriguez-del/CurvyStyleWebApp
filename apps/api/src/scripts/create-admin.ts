@@ -11,12 +11,8 @@ const args = parseArgs({
 });
 
 async function createAdmin(): Promise<void> {
-  const email =
-    args.values.email ||
-    prompt("Email: ");
-  const name =
-    args.values.name ||
-    prompt("Nombre completo: ");
+  const email = args.values.email || prompt("Email: ");
+  const name = args.values.name || prompt("Nombre completo: ");
   const password = Bun.env.ADMIN_PASSWORD || prompt("Contraseña: ");
 
   if (!email || !name || !password) {

@@ -30,14 +30,21 @@ async function bounded<T>(operation: Promise<T>): Promise<T> {
     if (timer) clearTimeout(timer);
   }
 }
-// prettier-ignore
-export function createRedisCache(url: string, makeClient: RedisFactory = defaultFactory): CacheClient & { close(): void } {
+export function createRedisCache(
+  url: string,
+  makeClient: RedisFactory = defaultFactory,
+): CacheClient & { close(): void } {
   let client: RedisCommands | undefined;
-  const close = () => { client?.close(); client = undefined; };
-  async function run<T>(operation: (active: RedisCommands) => Promise<T>): Promise<T> {
+  const close = () => {
+    client?.close();
+    client = undefined;
+  };
+  async function run<T>(
+    operation: (active: RedisCommands) => Promise<T>,
+  ): Promise<T> {
     try {
       if (!url) throw new CacheUnavailableError();
-      return await bounded(operation(client ??= makeClient(url)));
+      return await bounded(operation((client ??= makeClient(url))));
     } catch (error: unknown) {
       close();
       throw new CacheUnavailableError(error);
@@ -47,15 +54,21 @@ export function createRedisCache(url: string, makeClient: RedisFactory = default
     get: (key) => run((active) => active.get(key)),
     set: async (key, value, ttlSeconds) => {
       validTtl(ttlSeconds);
-      await run((active) => ttlSeconds === undefined
-        ? active.set(key, value) : active.set(key, value, "EX", ttlSeconds));
+      await run((active) =>
+        ttlSeconds === undefined
+          ? active.set(key, value)
+          : active.set(key, value, "EX", ttlSeconds),
+      );
     },
-    del: async (key) => { await run((active) => active.del(key)); },
+    del: async (key) => {
+      await run((active) => active.del(key));
+    },
     incr: (key, ttlSeconds) => {
       validTtl(ttlSeconds);
       return run(async (active) => {
         const count = await active.incr(key);
-        if (count === 1 && ttlSeconds !== undefined) await active.expire(key, ttlSeconds);
+        if (count === 1 && ttlSeconds !== undefined)
+          await active.expire(key, ttlSeconds);
         return count;
       });
     },
@@ -63,7 +76,6 @@ export function createRedisCache(url: string, makeClient: RedisFactory = default
   };
 }
 type MemoryEntry = { value: string; expiresAt?: number };
-// prettier-ignore
 export class InMemoryCache implements CacheClient {
   private readonly values = new Map<string, MemoryEntry>();
   constructor(private readonly now: () => number = Date.now) {}
@@ -75,21 +87,30 @@ export class InMemoryCache implements CacheClient {
     }
     return entry;
   }
-  async get(key: string): Promise<string | null> { return this.read(key)?.value ?? null; }
+  async get(key: string): Promise<string | null> {
+    return this.read(key)?.value ?? null;
+  }
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
     validTtl(ttlSeconds);
-    const expiresAt = ttlSeconds === undefined ? undefined : this.now() + ttlSeconds * 1000;
+    const expiresAt =
+      ttlSeconds === undefined ? undefined : this.now() + ttlSeconds * 1000;
     this.values.set(key, { value, expiresAt });
   }
-  async del(key: string): Promise<void> { this.values.delete(key); }
+  async del(key: string): Promise<void> {
+    this.values.delete(key);
+  }
   async incr(key: string, ttlSeconds?: number): Promise<number> {
     validTtl(ttlSeconds);
     const entry = this.read(key);
     const previous = entry ? Number(entry.value) : 0;
-    if (!Number.isInteger(previous)) throw new Error("El valor de caché no es entero");
+    if (!Number.isInteger(previous))
+      throw new Error("El valor de caché no es entero");
     const count = previous + 1;
-    const expiresAt = entry ? entry.expiresAt :
-      (ttlSeconds === undefined ? undefined : this.now() + ttlSeconds * 1000);
+    const expiresAt = entry
+      ? entry.expiresAt
+      : ttlSeconds === undefined
+        ? undefined
+        : this.now() + ttlSeconds * 1000;
     this.values.set(key, { value: String(count), expiresAt });
     return count;
   }
