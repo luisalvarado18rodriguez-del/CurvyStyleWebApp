@@ -4,6 +4,8 @@ graphify-out
 .git
 .gitignore
 .github
-apps/web
+apps/web/node_modules
+apps/web/dist
+apps/web/src
 README.md
 docs
