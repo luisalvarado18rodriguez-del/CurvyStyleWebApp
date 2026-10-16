@@ -36,7 +36,7 @@ https://curvystyle-api.<account>.workers.dev
 
 **Base URL (desarrollo local):**
 ```
-http://localhost:8787
+http://localhost:3000
 ```
 
 ---

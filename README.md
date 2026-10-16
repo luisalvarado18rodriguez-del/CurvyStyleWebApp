@@ -7,8 +7,7 @@ Sistema POS para CurvyStyle.
 ```text
 apps/
 ├── api/          # Backend — Hono + Cloudflare Workers + D1 + R2
-├── web/          # Frontend web — React + Vite + Ant Design
-└── app/          # App móvil/escritorio — Flutter (Android + Windows)
+└── web/          # Frontend web — React + Vite + Ant Design
 docs/             # Documentación compartida
 ```
 
@@ -18,26 +17,19 @@ docs/             # Documentación compartida
 |---|---|
 | **API** | Hono 4.x, Cloudflare Workers, D1, R2, Drizzle ORM |
 | **Web** | React 18, Vite 5, Ant Design, TypeScript |
-| **App** | Flutter 3.x, Dart (Android + Windows) |
 | **Auth** | JWT via `jose` |
 
 ## Desarrollo
 
 ```bash
-# Instalar dependencias (API + Web)
-npm install
+# Instalar dependencias
+bun install
 
-# Levantar API (puerto 8787)
-npm run dev:api
+# Levantar API (3000) y Web (5003, proxy /api -> API)
+bun run dev
 
-# Levantar Web (puerto 5003, proxy a API)
-npm run dev:web
-
-# Levantar ambos
-npm run dev
-
-# App Flutter
-cd apps/app && flutter run
+# Solo API
+bun run dev:api
 ```
 
 ## Base de datos

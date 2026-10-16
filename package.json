@@ -3,7 +3,7 @@
   "private": true,
   "workspaces": [
     "apps/api",
-    "apps/app"
+    "apps/web"
   ],
   "scripts": {
     "dev": "node scripts/dev.mjs",

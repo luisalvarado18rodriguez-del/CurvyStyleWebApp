@@ -60,7 +60,7 @@ binding = "R2"
 bucket_name = "curvystyle-images"
 
 [dev]
-port = 8787
+port = 3000
 ```
 
 ### Variables locales (`.dev.vars`)
