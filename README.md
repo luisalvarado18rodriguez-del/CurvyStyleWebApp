@@ -69,7 +69,7 @@ La semilla solo crea los métodos de pago, no hay usuarios. Para crear el primer
 
 - Instrucciones para agentes de código: [AGENTS.md](AGENTS.md) (`CLAUDE.md` lo importa).
 - Los cambios de código siguen el flujo de coordinación descrito en `.agents/skills/delegate-coding`.
-- El repo incluye un grafo de conocimiento en `graphify-out/`. Cada colaborador debe ejecutar una vez `pip install graphifyy` y `graphify hook install`.
+- El grafo de conocimiento (`graphify-out/`) se genera en cada máquina y no se versiona. Cada colaborador ejecuta una vez `pip install graphifyy`, `graphify hook install` y `graphify update .`.
 - CI (`.github/workflows/deploy.yml`): lint y tests de la API en PR y push; construcción de imagen Docker en push a `main`.
 
 ## Documentación
