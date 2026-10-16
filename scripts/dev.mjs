@@ -1,16 +1,10 @@
-import { spawn, execSync } from 'child_process';
+import { spawn } from 'child_process';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
 const isWin = process.platform === 'win32';
-
-try {
-  execSync('node scripts/sync-env.mjs', { cwd: root, stdio: 'inherit' });
-} catch {
-  // non-fatal
-}
 
 const turbo = spawn('turbo run dev --ui tui', {
   cwd: root,

@@ -63,13 +63,13 @@ bucket_name = "curvystyle-images"
 port = 3000
 ```
 
-### Variables locales (`.dev.vars`)
+### Variables locales (`apps/api/.env`)
 
 ```
 JWT_SECRET=curvystyle-secret-key-change-me-in-production
 ```
 
-> **Nunca commitear `.dev.vars`.** En producción el secreto se gestiona con `bunx wrangler secret put JWT_SECRET`.
+> **Nunca commitear `.env`** (copia `apps/api/.env.example`). En producción el secreto se gestiona con `bunx wrangler secret put JWT_SECRET`.
 
 ---
 

@@ -15,8 +15,7 @@
     "deploy:api": "turbo run deploy --filter=cs-api",
     "db:migrate:local": "turbo run db:migrate:local --filter=cs-api",
     "db:migrate:prod": "turbo run db:migrate:prod --filter=cs-api",
-    "db:seed:local": "turbo run db:seed:local --filter=cs-api",
-    "sync:env": "node scripts/sync-env.mjs"
+    "db:seed:local": "turbo run db:seed:local --filter=cs-api"
   },
   "packageManager": "bun@1.3.13",
   "devDependencies": {
