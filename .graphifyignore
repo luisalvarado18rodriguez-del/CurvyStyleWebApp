@@ -7,3 +7,5 @@ bun.lock
 apps/api/migrations/meta/
 .agents/
 .claude/
+apps/docs/build/
+apps/docs/.docusaurus/

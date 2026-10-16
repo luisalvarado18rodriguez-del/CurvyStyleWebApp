@@ -10,8 +10,9 @@ Monorepo con [Bun](https://bun.sh) y [Turborepo](https://turbo.build).
 apps/
 ├── api/        # Backend — Bun + Elysia + PostgreSQL + R2             → apps/api/README.md
 ├── web/        # Frontend web — React + Vite + Ant Design             → apps/web/README.md
+├── docs/       # Sitio de documentación — Docusaurus (sirve la carpeta docs/ de la raíz)
 └── mobile/     # App móvil — tecnología por definir (sin código aún)  → apps/mobile/README.md
-docs/           # Documentación compartida (API y despliegue)
+docs/           # Contenido de la documentación (negocio, guías, arquitectura, API, operación)
 docker/         # Configuración Docker para desarrollo
 ```
 
@@ -55,6 +56,7 @@ La semilla solo crea los métodos de pago, no hay usuarios. Para crear el primer
 |---|---|
 | `bun run dev` | API + Web con la TUI de Turbo (limpia los procesos al salir) |
 | `bun run dev:api` | Solo la API |
+| `bun run dev:docs` | Sitio de documentación en http://localhost:3002 |
 | `bun run build` | Build de todos los workspaces |
 | `bun run test` | Tests (actualmente solo la API) |
 | `bun run lint` | Lint de los workspaces que lo definen |
@@ -72,5 +74,6 @@ La semilla solo crea los métodos de pago, no hay usuarios. Para crear el primer
 
 ## Documentación
 
+- Sitio de documentación: `bun run dev:docs` → http://localhost:3002 (el contenido vive en `docs/`)
 - [docs/api/referencia.md](docs/api/referencia.md) — Referencia de endpoints
 - [docs/operacion/despliegue.md](docs/operacion/despliegue.md) — Guía de despliegue

@@ -19,6 +19,7 @@ Run from the repo root unless noted (package manager is `bun`).
 bun install
 bun run dev            # sets up turbo TUI: API on :3000 + web on :5003
 bun run dev:api        # API only
+bun run dev:docs       # docs site on :3002
 bun run build          # turbo build (web runs `tsc && vite build`; tsc is strict with noUnusedLocals)
 bun run test           # turbo test (API only has tests, uses bun:test)
 bun run db:migrate && bun run db:seed   # PostgreSQL setup (seed only has payment methods, no users)
@@ -76,6 +77,10 @@ For a local admin, use `bun run db:create-admin` or pass `--email` and `--name` 
 - Theme tokens live in `src/styles/theme.ts` and `src/styles/index.css` (`glass-card`, `page-transition`). Layout: fixed `Sider` on `lg+`, `Drawer` menu below.
 - Ant Design is `latest` (v6): use `variant="borderless"`, `styles.content`/`styles.container`, `Divider titlePlacement`, `pagination.placement` arrays. Many v5 snippets will not type-check.
 - `modules/cash` (Caja) is still a UI stub that does not call the `/finance/*` endpoints the API already provides. `modules/pos/pages/POSPage.tsx` is unused; the live POS is `modules/sales/pages/SalesPage.tsx`.
+
+## Docs site
+
+Documentation content lives in the root `docs/` folder (Spanish Markdown, parsed as CommonMark, sidebar from `_category_.json` + `sidebar_position`). `apps/docs` (`cs-docs`) is the Docusaurus site that serves it (`bun run dev:docs` → :3002; `bun run build` fails on broken links). Its image is built by `apps/docs/Dockerfile` with the repo root as context.
 
 ## CI / Deploy
 

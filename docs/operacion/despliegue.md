@@ -252,6 +252,21 @@ O después de cada deploy (configurar en post-deploy hook de Dokploy, como se mu
 - El rate limit se skippea: se registra un log `[RateLimit] Redis no disponible; se omite el límite de login` y todos los intentos se permiten.
 - **Recomendación**: en producción, mantener Redis levantado.
 
+## Sitio de documentación
+
+Esta documentación se publica como sitio estático (Docusaurus, workspace `apps/docs`) que sirve la carpeta `docs/`.
+
+- **Build local**: `bun run build` en `apps/docs` genera `apps/docs/build`; `bun run serve` lo sirve en el puerto 3002.
+- **Imagen Docker**: `docker build -f apps/docs/Dockerfile -t curvystyle-docs --build-arg DOCS_URL=https://docs.ejemplo.com .` desde la raíz del repo. Compila el sitio con Bun y lo sirve con Nginx en el puerto 80.
+
+Checklist en Dokploy:
+
+1. Crear una *Application* nueva desde el repositorio.
+2. Build type `Dockerfile`, contexto de build en la raíz (`.`) y Dockerfile path `apps/docs/Dockerfile`.
+3. Puerto del contenedor: `80`.
+4. Variable `DOCS_URL` con la URL pública (como *build arg*, se incrusta en el HTML); `DOCS_BASE_URL` solo si no se sirve en la raíz.
+5. Asignar el dominio y activar HTTPS.
+
 ## Troubleshooting
 
 ### Error: "no reachable server"

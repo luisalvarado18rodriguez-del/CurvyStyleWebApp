@@ -48,3 +48,8 @@ graphify-out/manifest.json
 graphify-out/.*
 
 graphify-out/20*/
+
+# Docs site (Docusaurus)
+apps/docs/build
+apps/docs/.docusaurus
+apps/docs/.env
