@@ -1,26 +1,26 @@
 # Graph Report - curvystyle  (2026-10-15)
 
 ## Corpus Check
-- 79 files · ~40,173 words
+- 82 files · ~41,285 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 430 nodes · 645 edges · 28 communities (17 shown, 5 thin omitted)
+- 451 nodes · 666 edges · 30 communities (19 shown, 5 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 3 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1c655b2a`
+- Built from commit: `2af0c327`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - App.tsx
-- src/index.ts
+- schema.ts
 - scripts
 - Módulos
 - web/package.json
-- schema.ts
+- db.ts
 - tasks
 - compilerOptions
 - Curvystyle API — Documentación
@@ -37,6 +37,8 @@
 - cashService.ts
 - dashboardService.ts
 - posService.ts
+- access-control.test.ts
+- cs-web
 
 ## God Nodes (most connected - your core abstractions)
 1. `compilerOptions` - 16 edges
@@ -55,25 +57,25 @@
   apps/web/src/modules/inventory/components/VariantsList.tsx → apps/web/src/types/index.ts
 - `AppRoutes()` --calls--> `useAuth()`  [EXTRACTED]
   apps/web/src/App.tsx → apps/web/src/context/AuthContext.tsx
-- `bearer()` --calls--> `generateToken()`  [EXTRACTED]
-  apps/api/src/__tests__/integration/access-control.test.ts → apps/api/src/core/jwt.ts
 - `getDb()` --calls--> `createDb()`  [EXTRACTED]
   apps/api/src/__tests__/helpers/db.ts → apps/api/src/db/config.ts
+- `bearer()` --calls--> `generateToken()`  [EXTRACTED]
+  apps/api/src/__tests__/integration/access-control.test.ts → apps/api/src/core/jwt.ts
 - `CartItem` --inherits--> `ProductVariant`  [EXTRACTED]
   apps/web/src/modules/sales/pages/SalesPage.tsx → apps/web/src/types/index.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (28 total, 5 thin omitted)
+## Communities (30 total, 5 thin omitted)
 
 ### Community 0 - "App.tsx"
 Cohesion: 0.08
 Nodes (32): App(), AppRoutes(), AuthContext, AuthContextType, AuthProvider(), useAuth(), User, MainLayout() (+24 more)
 
-### Community 1 - "src/index.ts"
-Cohesion: 0.10
-Nodes (27): AppMiddleware, requireAdmin(), requireAuth(), generateToken(), validateToken(), verifyToken(), hashPassword(), verifyPassword() (+19 more)
+### Community 1 - "schema.ts"
+Cohesion: 0.09
+Nodes (32): hashPassword(), verifyPassword(), createDb(), DB, coreUsers, financeCashSessions, financeCashTransactions, financeReconciliations (+24 more)
 
 ### Community 2 - "scripts"
 Cohesion: 0.06
@@ -87,9 +89,9 @@ Nodes (35): Archivos (R2), Auth — Autenticación, `DELETE /inventory/:id`, `DE
 Cohesion: 0.06
 Nodes (32): @ant-design/icons, antd, dependencies, @ant-design/icons, antd, dayjs, react, react-dom (+24 more)
 
-### Community 5 - "schema.ts"
-Cohesion: 0.16
-Nodes (24): financeCashSessions, financeCashTransactions, financeReconciliations, inventoryAdjustments, inventoryCategories, inventoryOrigins, inventoryProducts, inventoryProductVariants (+16 more)
+### Community 5 - "db.ts"
+Cohesion: 0.40
+Nodes (10): applySchema(), applySeed(), clearData(), execStatements(), getDb(), insertTestSession(), insertTestUser(), insertTestUserWithPassword() (+2 more)
 
 ### Community 6 - "tasks"
 Cohesion: 0.08
@@ -100,16 +102,16 @@ Cohesion: 0.09
 Nodes (22): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, lib, module, moduleResolution, noEmit (+14 more)
 
 ### Community 8 - "Curvystyle API — Documentación"
-Cohesion: 0.10
-Nodes (18): Autenticación, Curvystyle API — Documentación, Formato de Errores, Modelos de Datos, Orden de Venta (`sales_orders`), Producto (`inventory_products`), Seguridad, Sesión de Caja (`finance_cash_sessions`) (+10 more)
+Cohesion: 0.17
+Nodes (12): Autenticación, Curvystyle API — Documentación, Formato de Errores, Modelos de Datos, Orden de Venta (`sales_orders`), Producto (`inventory_products`), Seguridad, Sesión de Caja (`finance_cash_sessions`) (+4 more)
 
 ### Community 9 - "scripts"
 Cohesion: 0.10
 Nodes (20): devDependencies, turbo, turbo, name, packageManager, private, scripts, build (+12 more)
 
 ### Community 10 - "Backend — Despliegue en Cloudflare Workers"
-Cohesion: 0.11
-Nodes (19): Arquitectura del código, Autenticación (PBKDF2 en lugar de bcrypt), Backend — Despliegue en Cloudflare Workers, Base de datos (D1 / SQLite), Comandos de despliegue, Configuración (`wrangler.toml`), Diferencias con PostgreSQL, Endpoints (+11 more)
+Cohesion: 0.05
+Nodes (37): Autenticación y permisos, Base de datos, cs-api, Desarrollo, Despliegue, Estructura, Primer usuario administrador, Variables de entorno (+29 more)
 
 ### Community 11 - "0001_inventory.sql"
 Cohesion: 0.19
@@ -135,25 +137,33 @@ Nodes (3): esFacilDeDecir(), generarContrasena(), generarContrasenaFacilDeDecir(
 Cohesion: 0.40
 Nodes (3): __dirname, root, turbo
 
+### Community 28 - "access-control.test.ts"
+Cohesion: 0.24
+Nodes (9): AppMiddleware, requireAdmin(), requireAuth(), generateToken(), validateToken(), verifyToken(), app, bearer() (+1 more)
+
+### Community 29 - "cs-web"
+Cohesion: 0.29
+Nodes (6): Convenciones, cs-web, Desarrollo, Estado, Estructura, Variables de entorno
+
 ## Knowledge Gaps
-- **201 isolated node(s):** `Overview`, `Commands`, `Environment`, `API architecture`, `Testing quirks` (+196 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 218 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **215 isolated node(s):** `Estado`, `Requisitos de partida`, `Contexto`, `AuthContextType`, `User` (+210 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 233 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
+- **Why does `Curvystyle API — Documentación` connect `Curvystyle API — Documentación` to `Backend — Despliegue en Cloudflare Workers`, `Módulos`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Why does `Módulos` connect `Módulos` to `Curvystyle API — Documentación`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
-- **Why does `Curvystyle API — Documentación` connect `Curvystyle API — Documentación` to `Módulos`?**
-  _High betweenness centrality (0.019) - this node is a cross-community bridge._
-- **Why does `Backend — Despliegue en Cloudflare Workers` connect `Backend — Despliegue en Cloudflare Workers` to `Curvystyle API — Documentación`?**
-  _High betweenness centrality (0.012) - this node is a cross-community bridge._
-- **What connects `Overview`, `Commands`, `Environment` to the rest of the system?**
-  _201 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **What connects `Estado`, `Requisitos de partida`, `Contexto` to the rest of the system?**
+  _215 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.083710407239819 - nodes in this community are weakly interconnected._
-- **Should `src/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.10204081632653061 - nodes in this community are weakly interconnected._
+- **Should `schema.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.08816326530612245 - nodes in this community are weakly interconnected._
 - **Should `scripts` be split into smaller, more focused modules?**
+  _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
+- **Should `Módulos` be split into smaller, more focused modules?**
   _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
