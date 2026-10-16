@@ -30,13 +30,3 @@ dist/
 reports/
 coverage/
 
-# Flutter
-apps/app/.dart_tool/
-apps/app/.packages
-apps/app/build/
-apps/app/.flutter-plugins
-apps/app/.flutter-plugins-dependencies
-apps/app/pubspec.lock
-apps/app/android/.gradle/
-apps/app/android/local.properties
-apps/app/windows/flutter/ephemeral/
