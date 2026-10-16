@@ -1,0 +1,261 @@
+# Despliegue del Backend — CurvyStyle API
+
+API REST sobre Bun con Elysia, PostgreSQL, Redis y Cloudflare R2.
+
+## Variables de entorno
+
+| Variable | Defecto | Requerida en Prod | Descripción |
+|---|---|---|---|
+| `PORT` | `3000` | ✓ | Puerto donde escucha el servidor |
+| `TEAM_NAME` | `CurvyStyle` | | Nombre del equipo/empresa |
+| `TZ` | `America/Lima` | ✓ | Zona horaria (ej. `America/New_York`) |
+| `DOMAIN_FRONTEND` | | ✓ | URL del frontend para CORS |
+| `JWT_SECRET` | | ✓ | Secreto para firmar/verificar JWT (32+ caracteres aleatorios) |
+| `JWT_ACCESS_EXPIRE_IN` | `900` | | Expiración del access token (segundos, defecto 15 min) |
+| `JWT_REFRESH_EXPIRE_IN` | `604800` | | Expiración del refresh token (segundos, defecto 7 días) |
+| `SESSION_RETENTION_DAYS` | `30` | | Días de retención de sesiones en la BD |
+| `DB_HOST` | `localhost` | ✓ | Host/IP de PostgreSQL |
+| `DB_PORT` | `5432` | ✓ | Puerto de PostgreSQL |
+| `DB_NAME` | `curvystyle` | ✓ | Nombre de la base de datos |
+| `DB_USER` | | ✓ | Usuario PostgreSQL |
+| `DB_PASSWORD` | | ✓ | Contraseña PostgreSQL |
+| `DB_MAX_POOL_SIZE` | `10` | | Tamaño máximo del pool de conexiones |
+| `EMAIL_HOST` | | | Host SMTP para emails (si se habilita) |
+| `EMAIL_PORT` | `587` | | Puerto SMTP |
+| `EMAIL_SECURE` | `false` | | `true` para TLS, `false` para STARTTLS |
+| `EMAIL_USER` | | | Usuario SMTP |
+| `EMAIL_PASSWORD` | | | Contraseña SMTP |
+| `R2_ENDPOINT` | | ✓ | Endpoint S3 de Cloudflare R2 |
+| `R2_ACCESS_KEY_ID` | | ✓ | Clave de acceso de R2 |
+| `R2_SECRET_ACCESS_KEY` | | ✓ | Clave secreta de R2 |
+| `R2_BUCKET` | | ✓ | Nombre del bucket de R2 |
+| `R2_URL_EXPIRES_IN` | `3600` | | Expiración de URLs presignadas (segundos) |
+| `REDIS_URL` | `redis://localhost:6379` | ✓ | URL de conexión a Redis |
+
+## Setup Local
+
+### 1. Dependencias
+
+```bash
+# En la raíz del monorepo
+bun install
+```
+
+### 2. Variables de entorno
+
+```bash
+cp apps/api/.env.example apps/api/.env
+# Edita apps/api/.env con tus valores
+```
+
+Mínimas para desarrollo local:
+```env
+JWT_SECRET=dev-secret-key-min-32-chars-long-please-1234567890
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=curvystyle
+DB_USER=curvystyle
+DB_PASSWORD=curvystyle
+R2_ENDPOINT=http://localhost:9000
+R2_ACCESS_KEY_ID=minioadmin
+R2_SECRET_ACCESS_KEY=minioadmin
+R2_BUCKET=curvystyle
+REDIS_URL=redis://localhost:6379
+DOMAIN_FRONTEND=http://localhost:5003
+PORT=3000
+TEAM_NAME=CurvyStyle
+TZ=America/Lima
+```
+
+### 3. Servicios PostgreSQL y Redis
+
+Usa `docker-compose.dev.yml` (en la raíz):
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+
+# Verificar
+docker compose -f docker-compose.dev.yml logs postgres redis
+```
+
+O instala PostgreSQL 16+ y Redis 7+ manualmente.
+
+### 4. Base de datos
+
+```bash
+cd apps/api
+
+# Crear esquema y tablas
+bun run db:migrate
+
+# Datos base (métodos de pago)
+bun run db:seed
+
+# Crear primer admin
+bun run db:create-admin --email=admin@test.com --name="Administrador"
+# O interactivo:
+bun run db:create-admin
+```
+
+### 5. Levantar servidor
+
+```bash
+cd apps/api
+bun run dev
+
+# O desde la raíz con ambos (API + Web):
+bun run dev
+```
+
+API en `http://localhost:3000`, Web en `http://localhost:5003`.
+
+## Docker
+
+### Build
+
+```bash
+# Desde la raíz
+docker build -f Dockerfile -t curvystyle-api:latest .
+```
+
+La imagen:
+- Instala dependencias con `bun install --frozen-lockfile` (development y production)
+- Build de TypeScript
+- Copia solo dependencias de producción a la etapa final
+- Corre como usuario no-root (`bun`)
+- Expone puerto 3000
+- Health check: `GET /`
+- Entrypoint: `bun src/server.ts`
+
+### Run
+
+```bash
+docker run --rm \
+  -p 3000:3000 \
+  -e DB_HOST=host.docker.internal \
+  -e DB_PORT=5432 \
+  -e DB_NAME=curvystyle \
+  -e DB_USER=curvystyle \
+  -e DB_PASSWORD=curvystyle \
+  -e REDIS_URL=redis://host.docker.internal:6379 \
+  -e JWT_SECRET=your-secret-here \
+  -e R2_ENDPOINT=https://your-r2-endpoint.r2.cloudflarestorage.com \
+  -e R2_ACCESS_KEY_ID=your-key \
+  -e R2_SECRET_ACCESS_KEY=your-secret \
+  -e R2_BUCKET=your-bucket \
+  -e DOMAIN_FRONTEND=https://curvystyle.example.com \
+  curvystyle-api:latest
+```
+
+## Dokploy (VPS)
+
+### Checklist de despliegue
+
+- [ ] **Servicio de base de datos**: PostgreSQL 16+ con credenciales seguras
+- [ ] **Servicio de cache**: Redis 7+ accesible desde la app
+- [ ] **Secretos**:
+  - [ ] `JWT_SECRET` (32+ caracteres aleatorios)
+  - [ ] `DB_PASSWORD` (contraseña fuerte)
+  - [ ] `R2_SECRET_ACCESS_KEY`
+  - [ ] `EMAIL_PASSWORD` (si se usa)
+- [ ] **Dominio y certificado**: HTTPS habilitado, CORS configurado
+- [ ] **Variables de entorno**: Todas las requeridas en Prod definidas
+- [ ] **Health check**: `GET /` debe devolver `200`
+- [ ] **Migraciones**: `bun run db:migrate` corre antes de cada deploy
+- [ ] **First admin**: `bun run db:create-admin` después del primer deploy
+
+### Procedimiento en Dokploy
+
+1. **Crear servicio de aplicación**:
+   - Nombre: `curvystyle-api`
+   - Imagen: `ghcr.io/...curvystyle-api:latest` (una vez que la imagen se construya en CI)
+   - Puerto interno: `3000`
+   - Puerto externo: configurar según dominio
+
+2. **Configurar variables de entorno**:
+   - Agregar todas las variables de la tabla de arriba
+   - Secretos (en Dokploy): `JWT_SECRET`, `DB_PASSWORD`, `R2_SECRET_ACCESS_KEY`
+
+3. **Health check**:
+   - Path: `/`
+   - Intervalo: `30s`
+   - Timeout: `10s`
+   - Healthy threshold: `3`
+
+4. **Post-deploy hook** (opcional):
+   ```bash
+   bun run db:migrate
+   bun run db:purge-sessions
+   ```
+
+5. **Dominio y SSL**:
+   - Agregar dominio (ej. `api.curvystyle.example.com`)
+   - HTTPS automático (Let's Encrypt)
+
+## CI/CD
+
+El workflow `.github/workflows/deploy.yml`:
+
+**En PR y push:**
+1. Setup Bun
+2. Install dependencies
+3. API lint
+4. API tests (con servicios PostgreSQL)
+5. TypeScript check
+6. Web build
+
+**Solo en push a main:**
+7. Build Docker image
+8. (TODO) Push a registry + webhook Dokploy
+
+## Monitoreo
+
+### Logs
+
+```bash
+# Desde el contenedor o app
+docker logs -f <container>
+# O en Dokploy: App → Logs
+
+# Buscar errores
+cat /var/log/curvystyle-api.log | grep ERROR
+```
+
+### Métricas
+
+- Usar Dokploy Dashboard para CPU, memoria, red
+- Configurar alertas en Dokploy o externa (ej. Sentry)
+
+### Sesiones expiradas
+
+```bash
+bun run db:purge-sessions
+
+# O automatizar (cron o post-deploy hook)
+```
+
+## Troubleshooting
+
+### Error: "no reachable server"
+
+PostgreSQL o Redis no están accesibles. Verificar:
+- Host/port correctos en env vars
+- Firewall abierto
+- Servicio corriendo: `docker ps`, `redis-cli ping`
+
+### Error: "column "XXX" does not exist"
+
+Migraciones no aplicadas. Correr:
+```bash
+bun run db:migrate
+```
+
+### Imagen Docker muy grande
+
+Las dependencias de dev están incluidas. Verificar que el build multi-stage copie solo `prod` en la etapa final.
+
+## Referencias
+
+- [docs/api.md](api.md) — Endpoints
+- [apps/api/README.md](../apps/api/README.md) — Desarrollo
+- [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) — CI/CD

@@ -6,7 +6,7 @@ Shared instructions for any coding agent in this repo (Claude Code, Codex, Curso
 
 CurvyStyle is a POS system. Bun + Turborepo monorepo with two workspaces:
 
-- `apps/api` (`cs-api`) — Hono on Cloudflare Workers, D1 (SQLite) via Drizzle ORM, R2 for product images, JWT via `jose`.
+- `apps/api` (`cs-api`) — Bun + Elysia, PostgreSQL via Drizzle ORM, Redis for sessions, Cloudflare R2 for images (S3 API), JWT via `jose`.
 - `apps/web` (`cs-web`) — React 18 + Vite 5 + Ant Design 6 + react-router 7. UI text is Spanish.
 
 The frontend was previously rewritten in Flutter and then reverted back to React; Flutter is gone and only lives in git history.
@@ -17,38 +17,45 @@ Run from the repo root unless noted (package manager is `bun`).
 
 ```bash
 bun install
-bun run dev            # sets up turbo TUI: API on :3000 + web on :5003 (scripts/dev.mjs kills the process tree on exit)
+bun run dev            # sets up turbo TUI: API on :3000 + web on :5003
 bun run dev:api        # API only
 bun run build          # turbo build (web runs `tsc && vite build`; tsc is strict with noUnusedLocals)
-bun run test           # turbo test:run (API only has tests)
-bun run db:migrate:local && bun run db:seed:local   # local D1 setup (seed only has payment methods, no users)
+bun run test           # turbo test (API only has tests, uses bun:test)
+bun run db:migrate && bun run db:seed   # PostgreSQL setup (seed only has payment methods, no users)
+bun run db:create-admin                 # Create first admin user interactively
 ```
 
 API-only (`cd apps/api`):
 
 ```bash
-bun run test:run                                   # vitest in the workerd pool
-bunx vitest run src/__tests__/integration/auth.test.ts   # single file
-bunx vitest run -t "register"                      # single test by name
-bun run lint                                       # prettier --check (CI runs this)
-bun run db:generate                                # drizzle-kit: new migration from schema.ts
+bun test                                          # bun:test runner
+bun test create-admin                             # single test by name/pattern
+bun run lint                                      # prettier --check (CI runs this)
+bun run db:generate                               # drizzle-kit: new migration from schema.ts
+bun run db:purge-sessions                         # cleanup expired sessions
 ```
 
-If `vitest` fails with "Workers runtime failed to start", look for stale `wrangler dev` / `workerd` processes left over from `bun run dev:api` and kill them.
+PostgreSQL and Redis must be accessible. For local development, use `docker-compose.dev.yml` from the repo root:
+```bash
+docker compose -f docker-compose.dev.yml up -d
+```
 
 ## Environment
 
 Each service has its own `.env` (gitignored); copy from `.env.example`.
 
-- `apps/api/.env` — `JWT_SECRET` (read by wrangler dev). Do not create `apps/api/.dev.vars`: wrangler prefers it over `.env`. Production secret: `wrangler secret put JWT_SECRET`.
+- `apps/api/.env` — All variables documented in `docs/backend-deployment.md`. Notably: `JWT_SECRET`, `DB_*`, `REDIS_URL`, `R2_*`.
 - `apps/web/.env` — `VITE_API_URL`.
 
-There is no seeded user. For a local admin, call `POST /auth/register` with an admin token, or insert a row directly.
+For a local admin, use `bun run db:create-admin` or pass `--email` and `--name` flags. Subsequent users are created from the web UI (requires admin).
 
 ## API architecture
 
-- `src/index.ts` mounts controllers and applies auth middleware by path: `/users`, `/auth/register`, `/auth/generate-password` require admin (`requireAdmin`); `/inventory`, `/sales`, `/finance`, `/history` require any valid JWT (`requireAuth`); `/auth/login`, `/auth/verify-token`, `/files/*` (R2 images) and `/` are public. New routes must be registered here or they are unprotected.
-- Modules in `src/modules/{core,inventory,sales,finance,history}` follow `*.controller.ts` (Hono routes, parsing) + `*.service.ts` (Drizzle queries; takes a `DB` argument, no global state).
+- `src/index.ts` exports the Elysia `app`, which mounts route groups: `/users`, `/auth/register`, `/auth/generate-password` require admin via `guard.requireAdmin`; `/inventory`, `/sales`, `/finance`, `/history` require any valid JWT via `guard.requireAuth`; `/auth/login`, `/auth/refresh`, `/auth/logout`, `/files/*` (R2 images) and `/` are public. New routes must be registered with their guard, or they default to public.
+- `src/server.ts` starts the server, manages session purging, and handles graceful shutdown.
+- `src/config.ts` provides typed config from environment variables; never access `process.env` directly elsewhere.
+- `src/core/` contains: `jwt.ts` (sign/verify tokens), `password.ts` (PBKDF2 hashing), `auth.guard.ts` (route protection), `session.ts` (server-side sessions in PostgreSQL + Redis), `redis.ts` (Redis client), `storage.ts` (S3/R2 client).
+- Modules in `src/modules/{core,inventory,sales,finance,history}` follow `*.routes.ts` (Elysia routes, parsing, guard attachment) + `*.service.ts` (Drizzle queries; takes a `DB` argument, no global state).
 - `src/db/schema.ts` is the Drizzle schema; tables are prefixed by domain (`core_*`, `inventory_*`, `sales_*`, `finance_*`). Migrations in `apps/api/migrations/` are split per domain (`0000_core` → `0003_finance`) and are hand-ordered by FK dependency.
 - Responses use camelCase (`fullName`), except `POST /auth/register`, which takes `full_name`.
 - Never return `passwordHash`; `core.service` strips it on create/update.
@@ -56,9 +63,10 @@ There is no seeded user. For a local admin, call `POST /auth/register` with an a
 
 ## Testing quirks
 
-- Tests run inside workerd (`@cloudflare/vitest-pool-workers`); `cloudflare:test` provides the `env` with D1/R2 bindings. They are not type-checked by plain `tsc`.
-- `src/__tests__/helpers/db.ts` loads all migration SQL files plus `seed.sql` via `?raw` imports. When you add a migration, add it to `applySchema` there and to the table list in `clearData` (reverse FK order).
-- Integration tests call controllers directly (`authController.request(...)`), which bypasses the middleware in `index.ts`; use `app.request(...)` against `src/index.ts` to test auth (see `access-control.test.ts`).
+- Tests run with `bun:test` (not Vitest). TypeScript is checked on the fly.
+- `src/__tests__/helpers/db.ts` provides `getTestDb()`, which creates an isolated PostgreSQL schema per test and cleans up after. When you add a migration, add it to `applySchema` there and to the table list in `clearData` (reverse FK order).
+- Unit tests can inject dependencies (e.g., a fake Redis client or in-memory store) to avoid external services. Never require live Redis/R2 in tests.
+- Integration tests call `app.request(...)` directly to test full routes with guards; this bypasses HTTP/CORS but tests the actual Elysia instance.
 
 ## Web architecture
 
@@ -71,7 +79,7 @@ There is no seeded user. For a local admin, call `POST /auth/register` with an a
 
 ## CI / Deploy
 
-`.github/workflows/deploy.yml`: on PR and push to `main` it runs API lint + vitest; on push to `main` it deploys the Worker with wrangler (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` secrets). The web app has no deploy pipeline. API reference: `docs/api.md`; deployment notes: `docs/backend-cloudflare-deployment.md`.
+`.github/workflows/deploy.yml`: on PR and push to `main` it runs API lint, tests (with a PostgreSQL service container), TypeScript check, and web build. On push to `main` it also builds a Docker image (TODO: push to registry + Dokploy webhook). The web app has no deploy pipeline. API reference: `docs/api.md`; deployment notes: `docs/backend-deployment.md` (Dokploy, Docker, VPS setup).
 
 ## Delegation
 

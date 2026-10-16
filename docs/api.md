@@ -22,17 +22,14 @@
 
 | Campo | Valor |
 |---|---|
-| Runtime | Cloudflare Workers |
-| Framework | Hono |
-| Base de datos | Cloudflare D1 (SQLite) |
-| Almacenamiento | Cloudflare R2 |
-| Autenticación | JWT (HS256, 1 día de expiración) |
+| Runtime | Bun |
+| Framework | Elysia |
+| Base de datos | PostgreSQL |
+| Almacenamiento | Cloudflare R2 (vía S3 API) |
+| Autenticación | JWT (HS256) + Sesiones de servidor |
 | Content-Type | `application/json` (excepto upload de imágenes) |
 
-**Base URL (producción):**
-```
-https://curvystyle-api.<account>.workers.dev
-```
+**Base URL (producción):** Se especifica en variables de entorno
 
 **Base URL (desarrollo local):**
 ```
@@ -41,15 +38,17 @@ http://localhost:3000
 
 ---
 
-## Autenticación
+## Autenticación y Sesiones
 
-Los endpoints protegidos requieren el token JWT enviado en el header `Authorization`:
+Los endpoints protegidos requieren un token JWT válido en el header `Authorization`:
 
 ```
 Authorization: Bearer <token>
 ```
 
-El token se obtiene con `POST /auth/login` o se renueva con `POST /auth/verify-token`. Expira en **24 horas**.
+El token se obtiene con `POST /auth/login` y se renueva con `POST /auth/refresh`. Los tokens de acceso expiran en el tiempo configurado por `JWT_ACCESS_EXPIRE_IN` (por defecto 15 minutos). Las sesiones del servidor se mantienen en PostgreSQL y Redis, expirando tras `SESSION_RETENTION_DAYS` días de inactividad.
+
+**Logout:** `POST /auth/logout` revoca la sesión actual.
 
 > **Nota:** Actualmente los endpoints de usuarios e inventario no validan el token en el middleware de forma explícita (sin middleware `validateToken` en las rutas). Se asume autenticación en el cliente. Si se requiere protección, se puede agregar `validateToken` como middleware de Hono en cada router.
 
@@ -185,13 +184,18 @@ Inicia sesión con email y contraseña. Devuelve el usuario y un token JWT.
 
 ---
 
-#### `POST /auth/verify-token`
+#### `POST /auth/refresh`
 
-Verifica un token JWT existente y retorna un token renovado junto con los datos actualizados del usuario.
+Renueva un token de acceso usando el refresh token. El refresh token se almacena de forma segura en la sesión del servidor.
 
-**Autenticación:** Requerida (Bearer token en header)
+**Autenticación:** No requerida
 
-**Body:** Vacío
+**Body:**
+```json
+{
+  "refreshToken": "refresh_token_value"
+}
+```
 
 **Respuesta `200`:**
 ```json
@@ -202,13 +206,29 @@ Verifica un token JWT existente y retorna un token renovado junto con los datos 
     "fullName": "Administrador",
     "role": "admin"
   },
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expiresIn": "15m"
 }
 ```
 
 **Respuesta `401`:**
 ```json
 { "message": "Token inválido o expirado" }
+```
+
+---
+
+#### `POST /auth/logout`
+
+Revoca la sesión actual del usuario.
+
+**Autenticación:** Requerida (Bearer token en header)
+
+**Body:** Vacío
+
+**Respuesta `200`:**
+```json
+{ "message": "Sesión cerrada" }
 ```
 
 ---
