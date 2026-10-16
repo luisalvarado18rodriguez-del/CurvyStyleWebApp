@@ -8,7 +8,7 @@ title: Referencia de la API
 ## Índice
 
 - [Visión General](#visión-general)
-- [Autenticación](#autenticación)
+- [Autenticación y Sesiones](#autenticación-y-sesiones)
 - [Formato de Errores](#formato-de-errores)
 - [Módulos](#módulos)
   - [Health Check](#health-check)

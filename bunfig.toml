@@ -1,0 +1,3 @@
+[install]
+# Docusaurus resuelve @mdx-js/react (dependencia transitiva) desde el workspace.
+publicHoistPattern = ["@mdx-js/*"]

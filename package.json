@@ -3,12 +3,14 @@
   "private": true,
   "workspaces": [
     "apps/api",
-    "apps/web"
+    "apps/web",
+    "apps/docs"
   ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:turbo": "turbo run dev --ui tui",
     "dev:api": "turbo run dev --filter=cs-api",
+    "dev:docs": "turbo run dev --filter=cs-docs",
     "build": "turbo run build",
     "test": "turbo run test:run",
     "lint": "turbo run lint",

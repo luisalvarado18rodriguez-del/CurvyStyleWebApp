@@ -1,0 +1,22 @@
+:root {
+  --ifm-font-family-base: 'Outfit', sans-serif;
+  --ifm-heading-font-family: 'Outfit', sans-serif;
+  --ifm-color-primary: #6c4947;
+  --ifm-color-primary-dark: #614240;
+  --ifm-color-primary-darker: #5b3f3d;
+  --ifm-color-primary-darkest: #4b3433;
+  --ifm-color-primary-light: #775050;
+  --ifm-color-primary-lighter: #7d5553;
+  --ifm-color-primary-lightest: #8d625f;
+}
+
+/* #6C4947 no tiene contraste suficiente sobre fondo oscuro: se aclara. */
+[data-theme='dark'] {
+  --ifm-color-primary: #d4a5a2;
+  --ifm-color-primary-dark: #c99390;
+  --ifm-color-primary-darker: #c48a87;
+  --ifm-color-primary-darkest: #aa6560;
+  --ifm-color-primary-light: #dfb7b4;
+  --ifm-color-primary-lighter: #e4c0bd;
+  --ifm-color-primary-lightest: #efd9d7;
+}
