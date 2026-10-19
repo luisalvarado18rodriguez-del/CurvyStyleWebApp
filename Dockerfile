@@ -15,6 +15,7 @@ COPY apps/web/package.json /temp/prod/apps/web/
 RUN cd /temp/prod && bun install --frozen-lockfile --production
 
 FROM base AS release
+ENV NODE_ENV=production
 COPY --from=install /temp/prod/node_modules node_modules
 COPY --from=install /temp/prod/apps/api/node_modules apps/api/node_modules
 COPY apps/api/src apps/api/src
