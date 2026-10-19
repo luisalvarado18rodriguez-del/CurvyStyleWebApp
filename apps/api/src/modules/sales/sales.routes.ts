@@ -11,11 +11,12 @@ export function createSalesRoutes(guard: AuthGuard, database: DB = db) {
     .guard({ requireAuth: true }, (app) =>
       app
         .get("/payment-methods", () => salesService.getPaymentMethods(database))
-        .post("/", async ({ body, status }) => {
-          const result = await salesService.processSale(
-            database,
-            body as SaleInput,
-          );
+        // The author always comes from the token, never from the body.
+        .post("/", async ({ body, status, authUser }) => {
+          const result = await salesService.processSale(database, {
+            ...(body as SaleInput),
+            userId: Number(authUser.id),
+          });
           return result.success ? result : status(500, result);
         }),
     );

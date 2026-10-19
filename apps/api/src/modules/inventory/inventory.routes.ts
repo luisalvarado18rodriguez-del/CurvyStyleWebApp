@@ -39,8 +39,11 @@ export function createInventoryRoutes(
         .post("/", ({ body }) =>
           inventoryService.createProduct(database, body as ProductInput),
         )
-        .post("/adjust-stock", ({ body }) =>
-          inventoryService.adjustStock(database, body as StockInput),
+        .post("/adjust-stock", ({ body, authUser }) =>
+          inventoryService.adjustStock(database, {
+            ...(body as StockInput),
+            userId: Number(authUser.id),
+          }),
         )
         .put("/:id", ({ params, body }) =>
           inventoryService.updateProduct(

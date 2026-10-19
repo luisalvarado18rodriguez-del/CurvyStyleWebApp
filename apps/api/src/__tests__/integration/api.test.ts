@@ -1,4 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import * as schema from "../../db/schema";
 import { InMemoryCache } from "../../core/redis";
 import type { Storage } from "../../core/storage";
 import { createApp } from "../../index";
@@ -51,6 +53,18 @@ const protectedGet = async (path: string) =>
   request(path, { headers: await bearer("admin") });
 const protectedJson = async (path: string, method: string, body: unknown) =>
   jsonRequest(path, method, body, await bearer("admin"));
+const jsonAs = async (
+  userId: number,
+  path: string,
+  method: string,
+  body: unknown,
+) =>
+  jsonRequest(
+    path,
+    method,
+    body,
+    await cachedBearer(memoryCache, "admin", { id: userId }),
+  );
 
 beforeAll(async () => {
   await applySchema();
@@ -316,6 +330,29 @@ describe("inventory routes", () => {
     expect(await listed.json()).toEqual([]);
   });
 
+  it("records the stock adjustment under the token's user", async () => {
+    const author = await insertTestUser();
+    const other = await insertTestUser({ email: "otra@curvystyle.com" });
+    const { variant } = await insertTestVariant(10);
+    const response = await jsonAs(
+      author.id,
+      "/inventory/adjust-stock",
+      "POST",
+      {
+        variantId: variant.id,
+        userId: other.id,
+        quantityChange: 2,
+        reason: "Reposición",
+      },
+    );
+    expect(response.status).toBe(200);
+    const [adjustment] = await getDb()
+      .select({ userId: schema.inventoryAdjustments.userId })
+      .from(schema.inventoryAdjustments)
+      .where(eq(schema.inventoryAdjustments.variantId, variant.id));
+    expect(adjustment.userId).toBe(author.id);
+  });
+
   it("adjusts stock and reports a missing variant", async () => {
     const user = await insertTestUser();
     const { variant } = await insertTestVariant(10);
@@ -416,6 +453,35 @@ describe("sales routes", () => {
     const data = (await response.json()) as { success: boolean };
     expect(data.success).toBe(false);
   });
+
+  it("records the sale under the token's user, ignoring userId in the body", async () => {
+    const author = await insertTestUser();
+    const other = await insertTestUser({ email: "otra@curvystyle.com" });
+    const { variant } = await insertTestVariant(10);
+    const [method] = await salesService.getPaymentMethods(getDb());
+    const response = await jsonAs(author.id, "/sales", "POST", {
+      userId: other.id,
+      subtotal: 50,
+      discount: 0,
+      total: 50,
+      items: [
+        { variantId: variant.id, quantity: 1, unitPrice: 50, totalPrice: 50 },
+      ],
+      payments: [{ methodId: method.id, amount: 50 }],
+    });
+    expect(response.status).toBe(200);
+    const { orderId } = (await response.json()) as { orderId: number };
+    const [order] = await getDb()
+      .select({ userId: schema.salesOrders.userId })
+      .from(schema.salesOrders)
+      .where(eq(schema.salesOrders.id, orderId));
+    expect(order.userId).toBe(author.id);
+    const [movement] = await getDb()
+      .select({ userId: schema.inventoryStockMovements.userId })
+      .from(schema.inventoryStockMovements)
+      .where(eq(schema.inventoryStockMovements.referenceId, orderId));
+    expect(movement.userId).toBe(author.id);
+  });
 });
 
 describe("finance routes", () => {
@@ -423,6 +489,22 @@ describe("finance routes", () => {
     const response = await protectedGet("/finance/sessions");
     expect(response.status).toBe(200);
     expect(Array.isArray(await response.json())).toBe(true);
+  });
+
+  it("opens the session for the token's user, ignoring userId in the body", async () => {
+    const author = await insertTestUser();
+    const other = await insertTestUser({ email: "otra@curvystyle.com" });
+    const response = await jsonAs(author.id, "/finance/sessions", "POST", {
+      userId: other.id,
+      openingBalance: 200,
+    });
+    expect(response.status).toBe(200);
+    const { sessionId } = (await response.json()) as { sessionId: number };
+    const [session] = await getDb()
+      .select({ userId: schema.financeCashSessions.userId })
+      .from(schema.financeCashSessions)
+      .where(eq(schema.financeCashSessions.id, sessionId));
+    expect(session.userId).toBe(author.id);
   });
 
   it("opens a session and rejects a second open session", async () => {

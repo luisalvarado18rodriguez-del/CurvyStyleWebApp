@@ -33,9 +33,12 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
     .guard({ requireAuth: true }, (app) =>
       app
         .get("/sessions", () => financeService.getSessions(database))
-        .post("/sessions", ({ body }) =>
+        .post("/sessions", ({ body, authUser }) =>
           attempt(() =>
-            financeService.openSession(database, body as OpenInput),
+            financeService.openSession(database, {
+              ...(body as OpenInput),
+              userId: Number(authUser.id),
+            }),
           ),
         )
         .get("/sessions/active", ({ query }) =>
