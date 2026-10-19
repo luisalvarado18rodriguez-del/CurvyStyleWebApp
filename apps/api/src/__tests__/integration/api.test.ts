@@ -530,21 +530,92 @@ describe("finance routes", () => {
     );
   });
 
-  it("requires userId for active sessions and distinguishes missing and present", async () => {
+  it("returns the active session of the token's user; only admins may ask for another", async () => {
     const user = await insertTestUser();
-    expect((await protectedGet("/finance/sessions/active")).status).toBe(400);
-    const missing = await protectedGet(
-      `/finance/sessions/active?userId=${user.id}`,
-    );
-    expect(missing.status).toBe(404);
+    const other = await insertTestUser({ email: "otra@curvystyle.com" });
+    const asUser = await cachedBearer(memoryCache, "seller", { id: user.id });
+    const active = (query = "") =>
+      request(`/finance/sessions/active${query}`, { headers: asUser });
+    expect((await active()).status).toBe(404);
+    await insertTestSession(other.id, 100);
+    expect((await active(`?userId=${other.id}`)).status).toBe(404);
     await insertTestSession(user.id, 100);
-    const found = await protectedGet(
-      `/finance/sessions/active?userId=${user.id}`,
+    const own = (await (await active()).json()) as {
+      session: { userId: number };
+    };
+    expect(own.session.userId).toBe(user.id);
+    const asAdmin = await protectedGet(
+      `/finance/sessions/active?userId=${other.id}`,
     );
-    expect(found.status).toBe(200);
-    const data = (await found.json()) as { session: { userId: number } };
-    expect(data.session).not.toBeNull();
-    expect(data.session.userId).toBe(user.id);
+    expect(asAdmin.status).toBe(200);
+    const data = (await asAdmin.json()) as { session: { userId: number } };
+    expect(data.session.userId).toBe(other.id);
+  });
+
+  it("lists only the seller's own sessions", async () => {
+    const user = await insertTestUser();
+    const other = await insertTestUser({ email: "otra@curvystyle.com" });
+    await insertTestSession(user.id, 100);
+    await insertTestSession(other.id, 100);
+    const response = await request("/finance/sessions", {
+      headers: await cachedBearer(memoryCache, "seller", { id: user.id }),
+    });
+    const sessions = (await response.json()) as { userId: number }[];
+    expect(sessions.map((s) => s.userId)).toEqual([user.id]);
+    const all = (await (await protectedGet("/finance/sessions")).json()) as {
+      userId: number;
+    }[];
+    expect(all).toHaveLength(2);
+  });
+
+  it("does not let a seller close, move or reconcile another seller's session", async () => {
+    const intruder = await insertTestUser();
+    const owner = await insertTestUser({ email: "duena@curvystyle.com" });
+    const session = await insertTestSession(owner.id, 100);
+    const headers = await cachedBearer(memoryCache, "seller", {
+      id: intruder.id,
+    });
+    const send = (path: string, method: string, body: unknown) =>
+      jsonRequest(path, method, body, headers);
+    const close = await send(`/finance/sessions/${session.id}/close`, "PATCH", {
+      actualBalance: 0,
+    });
+    expect(close.status).toBe(404);
+    const move = await send(
+      `/finance/sessions/${session.id}/transactions`,
+      "POST",
+      { type: "egreso", amount: 100, reason: "Retiro" },
+    );
+    expect(move.status).toBe(404);
+    const recon = await send("/finance/reconciliations", "POST", {
+      sessionId: session.id,
+      countedCash: 0,
+      countedYape: 0,
+      countedCard: 0,
+    });
+    expect(recon.status).toBe(404);
+    const [stored] = await getDb()
+      .select()
+      .from(schema.financeCashSessions)
+      .where(eq(schema.financeCashSessions.id, session.id));
+    expect(stored.status).toBe("open");
+    expect(stored.expectedBalance).toBe(100);
+    const reconciliations = await getDb()
+      .select()
+      .from(schema.financeReconciliations);
+    expect(reconciliations).toHaveLength(0);
+  });
+
+  it("lets a seller close their own session", async () => {
+    const user = await insertTestUser();
+    const session = await insertTestSession(user.id, 100);
+    const response = await jsonRequest(
+      `/finance/sessions/${session.id}/close`,
+      "PATCH",
+      { actualBalance: 100 },
+      await cachedBearer(memoryCache, "seller", { id: user.id }),
+    );
+    expect(response.status).toBe(200);
   });
 
   it("closes a session and computes its difference", async () => {

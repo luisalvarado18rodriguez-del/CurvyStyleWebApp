@@ -221,8 +221,16 @@ export const financeService = {
     });
   },
 
-  getSessions: async (db: DB) => {
-    return db
+  getSessionOwner: async (db: DB, sessionId: number) => {
+    const [session] = await db
+      .select({ userId: schema.financeCashSessions.userId })
+      .from(schema.financeCashSessions)
+      .where(eq(schema.financeCashSessions.id, sessionId));
+    return session?.userId ?? null;
+  },
+
+  getSessions: async (db: DB, userId?: number) => {
+    const query = db
       .select({
         id: schema.financeCashSessions.id,
         userId: schema.financeCashSessions.userId,
@@ -241,6 +249,11 @@ export const financeService = {
         schema.coreUsers,
         eq(schema.financeCashSessions.userId, schema.coreUsers.id),
       )
-      .orderBy(sql`${schema.financeCashSessions.openedAt} DESC`);
+      .where(
+        userId === undefined
+          ? undefined
+          : eq(schema.financeCashSessions.userId, userId),
+      );
+    return query.orderBy(sql`${schema.financeCashSessions.openedAt} DESC`);
   },
 };
