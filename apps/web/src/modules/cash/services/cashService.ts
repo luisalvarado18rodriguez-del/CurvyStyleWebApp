@@ -8,9 +8,10 @@ export interface CashSession {
   openedAt: string;
   closedAt: string | null;
   openingBalance: number;
-  expectedBalance: number;
-  actualBalance: number | null;
-  difference: number | null;
+  // Only admins receive these (the seller's cash count is blind).
+  expectedBalance?: number;
+  actualBalance?: number | null;
+  difference?: number | null;
   status: 'open' | 'closed';
   notes: string | null;
 }
@@ -30,8 +31,8 @@ export interface MethodTotals {
 export interface SessionDetail {
   session: CashSession;
   transactions: CashTransaction[];
-  sales: { count: number; total: number };
-  totals: MethodTotals;
+  sales: { count: number; total?: number };
+  totals?: MethodTotals;
   lastCount: {
     countedCash: number;
     countedYape: number;
@@ -43,9 +44,10 @@ export interface SessionDetail {
   } | null;
 }
 export interface CountResult {
-  counted: { cash: number; yape: number; card: number };
-  system: { cash: number; yape: number; card: number };
-  difference: { cash: number; yape: number; card: number };
+  // system and difference come only for admins.
+  counted?: { cash: number; yape: number; card: number };
+  system?: { cash: number; yape: number; card: number };
+  difference?: { cash: number; yape: number; card: number };
 }
 
 const send = async <T,>(url: string, method: string, data: unknown, fallback: string): Promise<T> => {
@@ -73,8 +75,12 @@ export const cashService = {
     return response.json();
   },
 
-  getSessions: async (): Promise<CashSession[]> => {
-    const response = await apiFetch(`${API_URL}/sessions`, { headers: getHeaders() });
+  getSessions: async (filter: { from?: string; to?: string; userId?: number } = {}): Promise<CashSession[]> => {
+    const params = new URLSearchParams();
+    if (filter.from) params.set('from', filter.from);
+    if (filter.to) params.set('to', filter.to);
+    if (filter.userId) params.set('userId', String(filter.userId));
+    const response = await apiFetch(`${API_URL}/sessions${params.size ? `?${params}` : ''}`, { headers: getHeaders() });
     if (!response.ok) throw new Error(await errorMessage(response, 'Error al cargar el historial'));
     return response.json();
   },

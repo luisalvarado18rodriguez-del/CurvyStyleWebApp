@@ -1,229 +1,164 @@
 import { useState, useEffect } from 'react';
-import { 
-  Table, 
-  Tag, 
-  Typography, 
-  Card, 
-  Space, 
-  Input, 
-  DatePicker, 
-  Row, 
-  Col, 
-  Badge,
-  Tooltip,
-  Button
-} from 'antd';
-import { 
-  HistoryOutlined, 
-  SearchOutlined, 
-  UserOutlined, 
-  ArrowUpOutlined, 
+import { App, Typography, Input, DatePicker, Button } from 'antd';
+import {
+  SearchOutlined,
+  ArrowUpOutlined,
   ArrowDownOutlined,
   ShoppingOutlined,
-  ToolOutlined
+  ToolOutlined,
+  ReloadOutlined,
+  CalendarOutlined,
 } from '@ant-design/icons';
 import { historyService } from '../services/historyService';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
+import { useIsMobile } from '../../../hooks/useIsMobile';
+import { PageHeader } from '../../../components/PageHeader';
 
-const { Title, Text } = Typography;
+const TYPE_LABEL: Record<string, { label: string; icon: JSX.Element; tone: string }> = {
+  SALE: { label: 'Venta', icon: <ShoppingOutlined />, tone: '#3b2726' },
+  ADJUSTMENT: { label: 'Ajuste', icon: <ToolOutlined />, tone: '#b7791f' },
+  INITIAL: { label: 'Stock inicial', icon: <ArrowUpOutlined />, tone: '#2f7a45' },
+  RETURN: { label: 'Devolución', icon: <ArrowDownOutlined />, tone: '#6c4947' },
+};
+
+const dayLabel = (date: Dayjs) =>
+  date.isSame(dayjs(), 'day') ? 'Hoy' : date.isSame(dayjs().subtract(1, 'day'), 'day') ? 'Ayer' : date.format('dddd D [de] MMMM');
+
+const { Text } = Typography;
 const { RangePicker } = DatePicker;
 
 export const HistoryPage = () => {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchText, setSearchText] = useState('');
+  const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [showDates, setShowDates] = useState(false);
+  const isMobile = useIsMobile();
 
-  useEffect(() => {
-    fetchHistory();
-  }, []);
+  const { message } = App.useApp();
+  const [from, to] = range ?? [null, null];
+  const rangeKey = from && to ? `${from.format('YYYY-MM-DD')}|${to.format('YYYY-MM-DD')}` : '';
 
+  // The date range is filtered by the API, so older days are not cut off.
   const fetchHistory = async () => {
     try {
       setLoading(true);
-      const result = await historyService.getMovements();
-      setData(result);
-    } catch (error) {
-      console.error('Error fetching history:', error);
+      setData(
+        await historyService.getMovements(
+          from && to ? { from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') } : undefined,
+        ),
+      );
+    } catch (error: any) {
+      message.error(error.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const columns = [
-    {
-      title: 'Fecha y Hora',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      render: (date: string) => (
-        <Space direction="vertical" size={0}>
-          <Text strong>{dayjs(date).format('DD/MM/YYYY')}</Text>
-          <Text type="secondary" style={{ fontSize: '12px' }}>{dayjs(date).format('HH:mm A')}</Text>
-        </Space>
-      ),
-    },
-    {
-      title: 'Producto',
-      key: 'product',
-      render: (record: any) => (
-        <Space>
-          <div style={{ background: '#fcf6f4', padding: '8px', borderRadius: '8px' }}>
-            <ShoppingOutlined style={{ color: '#6C4947' }} />
-          </div>
-          <Space direction="vertical" size={0}>
-            <Text strong>{record.productName}</Text>
-            <Space size="small">
-              <Tag color="orange" style={{ fontSize: '10px', margin: 0 }}>Talla {record.size}</Tag>
-              {record.sku && <Text type="secondary" style={{ fontSize: '10px' }}>SKU: {record.sku}</Text>}
-            </Space>
-          </Space>
-        </Space>
-      ),
-    },
-    {
-      title: 'Tipo',
-      dataIndex: 'type',
-      key: 'type',
-      render: (type: string) => {
-        const config: any = {
-          'SALE': { color: 'blue', text: 'VENTA', icon: <ShoppingOutlined /> },
-          'ADJUSTMENT': { color: 'orange', text: 'AJUSTE', icon: <ToolOutlined /> },
-          'INITIAL': { color: 'green', text: 'INICIAL', icon: <ArrowUpOutlined /> },
-          'RETURN': { color: 'purple', text: 'DEVOLUCIÓN', icon: <ArrowDownOutlined /> },
-        };
-        const item = config[type] || { color: 'default', text: type };
-        return <Tag icon={item.icon} color={item.color} style={{ borderRadius: '6px', fontWeight: 600 }}>{item.text}</Tag>;
-      },
-    },
-    {
-      title: 'Cantidad',
-      dataIndex: 'quantity',
-      key: 'quantity',
-      render: (qty: number) => (
-        <Badge 
-          count={qty > 0 ? `+${qty}` : qty} 
-          style={{ 
-            backgroundColor: qty > 0 ? '#52c41a' : '#f5222d',
-            fontWeight: 700
-          }} 
-        />
-      ),
-    },
-    {
-      title: 'Precio Unit.',
-      dataIndex: 'price',
-      key: 'price',
-      render: (price: number) => <Text>S/ {Number(price || 0).toFixed(2)}</Text>,
-    },
-    {
-      title: 'Total',
-      key: 'total',
-      render: (record: any) => (
-        <Text strong style={{ color: record.quantity > 0 ? '#52c41a' : '#6C4947' }}>
-          S/ {Math.abs(record.quantity * (record.price || 0)).toFixed(2)}
-        </Text>
-      ),
-    },
-    {
-      title: 'Pagos',
-      key: 'payments',
-      render: (record: any) => {
-        if (!record.payments || record.payments.length === 0) return <Text type="secondary" style={{ fontSize: '12px' }}>-</Text>;
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            {record.payments.map((p: any, i: number) => (
-              <Text key={i} style={{ fontSize: '11px', color: '#666' }}>
-                • {p.method}: S/ {Number(p.amount).toFixed(2)}
-              </Text>
-            ))}
-          </div>
-        );
-      }
-    },
-    {
-      title: 'Usuario',
-      dataIndex: 'userName',
-      key: 'userName',
-      render: (name: string) => (
-        <Space>
-          <UserOutlined style={{ color: '#999' }} />
-          <Text>{name || 'Sistema'}</Text>
-        </Space>
-      ),
-    },
-    {
-      title: 'Notas',
-      dataIndex: 'notes',
-      key: 'notes',
-      render: (notes: string) => (
-        <Tooltip title={notes}>
-          <Text type="secondary" ellipsis style={{ maxWidth: '150px' }}>{notes}</Text>
-        </Tooltip>
-      ),
-    },
-  ];
+  useEffect(() => {
+    void fetchHistory();
+  }, [rangeKey]);
 
-  const filteredData = data.filter(item => 
-    item.productName?.toLowerCase().includes(searchText.toLowerCase()) ||
-    item.userName?.toLowerCase().includes(searchText.toLowerCase())
-  );
+
+  const search = searchText.trim().toLowerCase();
+  const filteredData = data.filter((item) => {
+    const matchesText =
+      !search ||
+      item.productName?.toLowerCase().includes(search) ||
+      item.userName?.toLowerCase().includes(search);
+    return matchesText;
+  });
+
+  // Movements grouped by day, each one a row (phones and desktop).
+  const groups: { label: string; items: any[] }[] = [];
+  filteredData.forEach((item) => {
+    const label = dayLabel(dayjs(item.createdAt));
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.items.push(item);
+    else groups.push({ label, items: [item] });
+  });
 
   return (
     <div className="history-container page-transition">
-      <Card className="glass-card" style={{ borderRadius: '24px', border: 'none' }}>
-        <Row justify="space-between" align="middle" style={{ marginBottom: '24px' }}>
-          <Col>
-            <Space align="center">
-              <Title level={2} style={{ margin: 0, color: '#6C4947' }}>
-                <HistoryOutlined /> Historial de Movimientos
-              </Title>
-              <Button 
-                icon={<SearchOutlined />} 
-                onClick={fetchHistory} 
-                loading={loading}
-                style={{ borderRadius: '8px' }}
-              >
-                Refrescar
-              </Button>
-            </Space>
-            <Text type="secondary">Auditoría completa de cambios en inventario</Text>
-          </Col>
-          <Col>
-            <Space size="middle">
-              <Input
-                placeholder="Buscar por producto o usuario..."
-                prefix={<SearchOutlined style={{ color: '#D9C5BD' }} />}
-                value={searchText}
-                onChange={e => setSearchText(e.target.value)}
-                style={{ width: '300px', borderRadius: '12px' }}
-              />
-              <RangePicker style={{ borderRadius: '12px' }} />
-            </Space>
-          </Col>
-        </Row>
-
-        <Table 
-          columns={columns} 
-          dataSource={filteredData} 
-          loading={loading}
-          rowKey="id"
-          pagination={{ pageSize: 10, position: ['bottomCenter'] }}
-          className="custom-table"
+      <PageHeader title="Historial de movimientos" subtitle="Ventas, stock inicial y ajustes de inventario de toda la tienda." />
+      <div className="m-toolbar">
+        <Input
+          className="m-search"
+          prefix={<SearchOutlined style={{ color: '#c9a9a2' }} />}
+          placeholder="Buscar prenda o persona…"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          allowClear
         />
-      </Card>
+        {isMobile ? (
+          <Button
+            className="m-icon-btn"
+            type={range || showDates ? 'primary' : 'default'}
+            icon={<CalendarOutlined />}
+            onClick={() => setShowDates((v) => !v)}
+            aria-label="Filtrar por fechas"
+          />
+        ) : (
+          <RangePicker
+            value={range}
+            onChange={(value) => setRange(value)}
+            placeholder={['Desde', 'Hasta']}
+            format="DD/MM/YYYY"
+            style={{ borderRadius: 14, height: 44, flexShrink: 0 }}
+          />
+        )}
+        <Button className="m-icon-btn" icon={<ReloadOutlined />} onClick={fetchHistory} loading={loading} aria-label="Actualizar" />
+      </div>
+      {isMobile && showDates && (
+        <RangePicker
+          value={range}
+          onChange={(value) => setRange(value)}
+          placeholder={['Desde', 'Hasta']}
+          format="DD/MM/YY"
+          inputReadOnly
+          style={{ width: '100%', borderRadius: 14, marginBottom: 12 }}
+        />
+      )}
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .custom-table .ant-table-thead > tr > th {
-          background: #fcf6f4;
-          color: #6C4947;
-          font-weight: 700;
-          text-transform: uppercase;
-          font-size: 11px;
-          letter-spacing: 0.5px;
-        }
-        .custom-table .ant-table-row:hover {
-          background-color: rgba(108,73,71,0.02) !important;
-        }
-      `}} />
+      {!loading && groups.length === 0 && (
+        <Text type="secondary" style={{ display: 'block', textAlign: 'center', padding: 40 }}>
+          Sin movimientos para mostrar
+        </Text>
+      )}
+
+      {groups.map((group) => (
+        <div key={group.label}>
+          <span className="m-section-label">{group.label}</span>
+          <div className="m-list">
+            {group.items.map((item) => {
+              const type = TYPE_LABEL[item.type] ?? { label: item.type, icon: <ToolOutlined />, tone: '#6c4947' };
+              const total = Math.abs(item.quantity * (item.price || 0));
+              return (
+                <div key={item.id} className="m-row">
+                  <div className="m-thumb" style={{ width: 42, height: 42, borderRadius: 12, background: '#f4e9e5', color: type.tone, fontSize: 18 }}>
+                    {type.icon}
+                  </div>
+                  <div className="m-row-main">
+                    <span className="m-row-title">{item.productName} · {item.size}</span>
+                    <span className="m-row-sub">
+                      {type.label} · {dayjs(item.createdAt).format('hh:mm A')} · {item.userName || 'Sistema'}
+                    </span>
+                    {item.type === 'ADJUSTMENT' && item.notes && <span className="m-row-sub">{item.notes}</span>}
+                  </div>
+                  <div className="m-row-end">
+                    <span className={`m-pill ${item.quantity > 0 ? 'green' : 'red'}`}>
+                      {item.quantity > 0 ? `+${item.quantity}` : item.quantity}
+                    </span>
+                    {item.type === 'SALE' && (
+                      <span className="m-row-sub" style={{ fontWeight: 700, color: '#3b2726', marginTop: 4 }}>S/ {total.toFixed(2)}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 };

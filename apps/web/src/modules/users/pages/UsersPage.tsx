@@ -1,39 +1,39 @@
 import { useState, useEffect } from 'react';
 import {
-  Table,
-  Card,
   Typography,
   Button,
   Space,
-  Tag,
   Drawer,
   Form,
   Input,
   Select,
-  Popconfirm,
-  Tooltip,
   Avatar,
   Switch,
-  App
+  App,
+  Dropdown
 } from 'antd';
 import {
   PlusOutlined,
   EditOutlined,
-  DeleteOutlined,
   UserOutlined,
   MailOutlined,
   
   StopOutlined,
   CheckCircleOutlined,
   SearchOutlined,
-  UnlockOutlined
+  UnlockOutlined,
+  MoreOutlined
 } from '@ant-design/icons';
+import { useIsMobile } from '../../../hooks/useIsMobile';
+import { Floating } from '../../../components/Floating';
+import { PageHeader } from '../../../components/PageHeader';
+import { activateOnKey } from '../../../lib/a11y';
 
 import { User } from '../../../types';
 import { userService } from '../services/userService';
 
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 export const UsersPage = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -41,7 +41,9 @@ export const UsersPage = () => {
   const [loading, setLoading] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [form] = Form.useForm();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
+  const isMobile = useIsMobile();
+  const [search, setSearch] = useState('');
 
   const handleGeneratePassword = async () => {
     try {
@@ -120,126 +122,94 @@ export const UsersPage = () => {
     }
   };
 
-  const columns = [
-    {
-      title: 'Empleado',
-      dataIndex: 'fullName',
-      key: 'fullName',
-      render: (text: string, record: User) => (
-        <Space size="middle">
-          <Avatar
-            style={{ backgroundColor: record.role === 'admin' ? '#6C4947' : '#D9C5BD' }}
-            icon={<UserOutlined />}
-          />
-          <div>
-            <Text strong>{text}</Text>
-            <br />
-            <Text type="secondary" style={{ fontSize: '12px' }}>{record.email}</Text>
-          </div>
-        </Space>
-      ),
-    },
-    {
-      title: 'Rol',
-      dataIndex: 'role',
-      key: 'role',
-      render: (role: string) => (
-        <Tag color={role === 'admin' ? 'gold' : 'blue'} style={{ borderRadius: '6px', textTransform: 'uppercase' }}>
-          {role === 'admin' ? 'Administrador' : 'Vendedor'}
-        </Tag>
-      )
-    },
-    {
-      title: 'Estado',
-      dataIndex: 'enable',
-      key: 'enable',
-      render: (enable: boolean) => (
-        <Tag
-          icon={enable ? <CheckCircleOutlined /> : <StopOutlined />}
-          color={enable ? 'success' : 'error'}
-          style={{ borderRadius: '6px' }}
-        >
-          {enable ? 'ACTIVO' : 'INACTIVO'}
-        </Tag>
-      )
-    },
-    {
-      title: 'Fecha Ingreso',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      render: (date: string) => date ? new Date(date).toLocaleDateString() : '-'
-    },
-    {
-      title: 'Acciones',
-      key: 'action',
-      render: (_: any, record: User) => (
-        <Space size="small">
-          <Tooltip >
-            <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenModal(record)} />
-          </Tooltip>
 
-          {record.enable ? (
-            <Popconfirm
-              title="¿Desactivar empleado?"
-              description="El usuario no podrá acceder al sistema."
-              onConfirm={() => handleDelete(record.id)}
-              okText="Sí, desactivar"
-              cancelText="No"
-              okButtonProps={{ danger: true }}
-            >
-              <Tooltip >
-                <Button type="text" danger icon={<DeleteOutlined />} />
-              </Tooltip>
-            </Popconfirm>
-          ) : (
-            <Tooltip title="Reactivar">
-              <Button type="text" style={{ color: '#8B9467' }} icon={<CheckCircleOutlined />} onClick={() => handleReactivate(record.id)} />
-            </Tooltip>
-          )}
-        </Space>
-      ),
-    },
-  ];
+  const term = search.trim().toLowerCase();
+  const visibleUsers = users.filter(
+    (u) => !term || u.fullName?.toLowerCase().includes(term) || u.email?.toLowerCase().includes(term),
+  );
+
+  const confirmDeactivate = (record: User) =>
+    modal.confirm({
+      title: `¿Desactivar a ${record.fullName}?`,
+      content: 'No podrá entrar al sistema; su historial de ventas se conserva.',
+      okText: 'Sí, desactivar',
+      okButtonProps: { danger: true },
+      cancelText: 'No',
+      onOk: () => handleDelete(record.id),
+    });
 
   return (
     <div className="users-container">
-      <Card variant="borderless" className="glass-card table-card" style={{ borderRadius: '20px' }}>
-        <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Title level={4} style={{ margin: 0, fontWeight: 800, color: '#6C4947' }}>
-            Lista de Personal
-          </Title>
-          <div style={{ display: 'flex', gap: '12px' }}>
+      <>
+          <PageHeader
+            title="Personal"
+            subtitle="Cuentas de la tienda: quién entra, con qué rol y si está activa."
+            actions={
+              <Button type="primary" size="large" icon={<PlusOutlined />} className="m-cta" style={{ paddingInline: 22 }} onClick={() => { setEditingUser(null); form.resetFields(); setIsModalOpen(true); }}>
+                Nuevo empleado
+              </Button>
+            }
+          />
+          <div className="m-toolbar">
             <Input
-              placeholder="Buscar por nombre o correo..."
-              prefix={<SearchOutlined />}
-              style={{ width: '250px', borderRadius: '10px' }}
+              className="m-search"
+              prefix={<SearchOutlined style={{ color: '#c9a9a2' }} />}
+              placeholder="Buscar por nombre o correo…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              allowClear
             />
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => { setEditingUser(null); form.resetFields(); setIsModalOpen(true); }}
-              style={{ borderRadius: '10px', height: '40px' }}
-            >
-              Nuevo Empleado
-            </Button>
           </div>
-        </div>
-
-        <Table
-          columns={columns}
-          dataSource={users}
-          loading={loading}
-          rowKey="id"
-          pagination={{ pageSize: 8, placement: ['bottomCenter'] }}
-          className="custom-table"
-        />
-      </Card>
+          <div className="m-list">
+            {visibleUsers.map((record) => (
+              <div key={record.id} className="m-row" role="button" tabIndex={0} aria-label={`Editar a ${record.fullName}`} style={{ cursor: 'pointer' }} onClick={() => handleOpenModal(record)} onKeyDown={activateOnKey(() => handleOpenModal(record))}>
+                <Avatar size={44} style={{ backgroundColor: record.role === 'admin' ? '#3b2726' : '#D9C5BD', flexShrink: 0 }} icon={<UserOutlined />} />
+                <div className="m-row-main">
+                  <span className="m-row-title">{record.fullName}</span>
+                  <span className="m-row-sub">{record.email}</span>
+                  <span style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                    <span className="m-pill">{record.role === 'admin' ? 'Administradora' : 'Vendedora'}</span>
+                    <span className={`m-pill ${record.enable ? 'green' : 'red'}`}>{record.enable ? 'Activa' : 'Inactiva'}</span>
+                  </span>
+                </div>
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      { key: 'edit', icon: <EditOutlined />, label: 'Editar', onClick: ({ domEvent }) => { domEvent.stopPropagation(); handleOpenModal(record); } },
+                      record.enable
+                        ? { key: 'off', icon: <StopOutlined />, label: 'Desactivar', danger: true, onClick: ({ domEvent }) => { domEvent.stopPropagation(); confirmDeactivate(record); } }
+                        : { key: 'on', icon: <CheckCircleOutlined />, label: 'Reactivar', onClick: ({ domEvent }) => { domEvent.stopPropagation(); handleReactivate(record.id); } },
+                    ],
+                  }}
+                >
+                  <Button type="text" icon={<MoreOutlined />} onClick={(e) => e.stopPropagation()} aria-label="Más acciones" />
+                </Dropdown>
+              </div>
+            ))}
+            {!loading && visibleUsers.length === 0 && (
+              <Text type="secondary" style={{ display: 'block', textAlign: 'center', padding: 32 }}>Sin resultados</Text>
+            )}
+          </div>
+          {isMobile && (
+          <Floating>
+          <Button
+            type="primary"
+            className="m-fab"
+            icon={<PlusOutlined />}
+            onClick={() => { setEditingUser(null); form.resetFields(); setIsModalOpen(true); }}
+          >
+            Nuevo
+          </Button>
+          </Floating>
+          )}
+      </>
 
       <Drawer
         title={editingUser ? "Editar Empleado" : "Registrar Empleado"}
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        size={450}
+        size={isMobile ? '100%' : 450}
         styles={{ wrapper: { maxWidth: '100vw' } }}
       >
         <Form

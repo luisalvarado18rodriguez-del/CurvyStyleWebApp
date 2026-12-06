@@ -15,6 +15,7 @@ export interface Product {
   description?: string;
   originId?: number;
   originName?: string;
+  categoryId?: number | null;
   category?: string;
   imageUrl?: string;
   totalStock: number;

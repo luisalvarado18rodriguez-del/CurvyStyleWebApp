@@ -1,6 +1,14 @@
 import { apiFetch, errorMessage, getAuthHeaders as getHeaders } from '../../../lib/auth';
 const API_URL = '/api/inventory';
 
+export type CatalogKind = 'categories' | 'origins';
+export interface CatalogEntry {
+  id: number;
+  name: string;
+  active: boolean;
+  products: number;
+}
+
 export type ReportStatus = 'pending' | 'approved' | 'rejected';
 export interface StockReport {
   id: number;
@@ -37,11 +45,21 @@ export const inventoryService = {
     return response.json();
   },
 
-  getOrigins: async () => {
-    const response = await apiFetch(`${API_URL}/origins`, { headers: getHeaders() });
-    if (!response.ok) throw new Error('Error fetching origins');
+  // Categories and origins. `all` includes archived entries and product counts.
+  getCatalog: async (kind: CatalogKind, all = false): Promise<CatalogEntry[]> => {
+    const response = await apiFetch(`${API_URL}/${kind}${all ? '?all=true' : ''}`, { headers: getHeaders() });
+    if (!response.ok) throw new Error(await errorMessage(response, 'Error al cargar la lista'));
     return response.json();
   },
+
+  createCatalogEntry: (kind: CatalogKind, name: string) =>
+    send(`${API_URL}/${kind}`, 'POST', { name }, 'No se pudo crear'),
+
+  updateCatalogEntry: (kind: CatalogKind, id: number, changes: { name?: string; active?: boolean }) =>
+    send(`${API_URL}/${kind}/${id}`, 'PATCH', changes, 'No se pudo guardar'),
+
+  mergeCatalogEntry: (kind: CatalogKind, id: number, targetId: number): Promise<{ moved: number; source: string; target: string }> =>
+    send(`${API_URL}/${kind}/${id}/merge`, 'POST', { targetId }, 'No se pudo fusionar'),
 
   createProduct: (data: unknown) => send(API_URL, 'POST', data, 'Error al crear el producto'),
 

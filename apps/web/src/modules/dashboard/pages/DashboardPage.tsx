@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Card, Col, Empty, List, Row, Spin, Statistic, Table, Tag, Typography } from 'antd';
-import {
-  RiseOutlined,
-  ShoppingOutlined,
-  TransactionOutlined,
-  WarningOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons';
+import { App, Button, Empty, Spin, Typography } from 'antd';
+import { ReloadOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import { useIsMobile } from '../../../hooks/useIsMobile';
+import { PageHeader } from '../../../components/PageHeader';
 import { dashboardService, type DashboardSummary } from '../services/dashboardService';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 const soles = (value: number) => `S/ ${Number(value).toFixed(2)}`;
 
 export const DashboardPage = () => {
@@ -21,6 +17,7 @@ export const DashboardPage = () => {
   const isAdmin = user?.role === 'admin';
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const isMobile = useIsMobile();
 
   const load = async () => {
     setLoading(true);
@@ -42,105 +39,108 @@ export const DashboardPage = () => {
   if (!summary) return <Empty description="No se pudo cargar el resumen" />;
 
   const { today } = summary;
-  const stats = [
-    { title: isAdmin ? 'Ventas de hoy (tienda)' : 'Mis ventas de hoy', value: soles(today.total), icon: <RiseOutlined />, color: '#6C4947' },
-    { title: 'Prendas vendidas', value: String(today.units), icon: <ShoppingOutlined />, color: '#8B9467' },
-    { title: 'Tallas con stock bajo', value: String(summary.lowStock.length), icon: <WarningOutlined />, color: '#D4A373' },
-    {
-      title: 'Mi caja',
-      value: summary.cashSession ? soles(summary.cashSession.expectedBalance) : 'Cerrada',
-      icon: <TransactionOutlined />,
-      color: '#A63D40',
-    },
-  ];
+  const recentList = (
+    <div>
+      <span className="m-section-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <span>Ventas recientes</span>
+        <Link to="/sales" style={{ textTransform: 'none', letterSpacing: 0 }}>Ver todas</Link>
+      </span>
+      <div className="m-list">
+        {summary.recent.length === 0 && <Text type="secondary" style={{ display: 'block', padding: 20, textAlign: 'center' }}>Aún no hay ventas</Text>}
+        {summary.recent.map((sale) => (
+          <div key={sale.id} className="m-row">
+            <div className="m-row-main">
+              <span className="m-row-title">{sale.total !== undefined ? soles(sale.total) : `Venta #${sale.id}`}</span>
+              <span className="m-row-sub">
+                {dayjs(sale.createdAt).format('hh:mm A')} · {sale.units} prenda{sale.units === 1 ? '' : 's'}
+                {isAdmin && sale.sellerName ? ` · ${sale.sellerName}` : ''}
+              </span>
+            </div>
+            <div className="m-row-end" style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: isMobile ? 140 : undefined }}>
+              {sale.methods.map((m: string) => <span key={m} className="m-pill">{m}</span>)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 
-  const columns = [
-    { title: 'Hora', dataIndex: 'createdAt', key: 'createdAt', render: (d: string) => dayjs(d).format('DD/MM HH:mm') },
-    ...(isAdmin ? [{ title: 'Vendedor', dataIndex: 'sellerName', key: 'sellerName' }] : []),
-    { title: 'Prendas', dataIndex: 'units', key: 'units' },
-    {
-      title: 'Pago',
-      dataIndex: 'methods',
-      key: 'methods',
-      render: (methods: string[]) => methods.map((m) => <Tag key={m}>{m}</Tag>),
-    },
-    { title: 'Total', dataIndex: 'total', key: 'total', render: (v: number) => <Text strong>{soles(v)}</Text> },
-  ];
+  const lowStockList = (
+    <div>
+      <span className="m-section-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <span>Stock bajo</span>
+        <Link to="/inventory" style={{ textTransform: 'none', letterSpacing: 0 }}>Inventario</Link>
+      </span>
+      <div className="m-list">
+        {summary.lowStock.length === 0 && <Text type="secondary" style={{ display: 'block', padding: 20, textAlign: 'center' }}>Todo con stock</Text>}
+        {summary.lowStock.map((v) => (
+          <div key={v.variantId} className="m-row">
+            <div className="m-row-main">
+              <span className="m-row-title">{v.productName}</span>
+              <span className="m-row-sub">Talla {v.size}</span>
+            </div>
+            <span className={`m-pill ${v.stock === 0 ? 'red' : 'amber'}`}>{v.stock === 0 ? 'Agotado' : `${v.stock} uds`}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 
+  // Today's sales up front, then the two lists (side by side on desktop).
   return (
-    <div className="dashboard-container" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <Title level={2} style={{ margin: 0, fontWeight: 700 }}>Resumen de hoy</Title>
-          <Text type="secondary">
-            {today.orders} venta{today.orders === 1 ? '' : 's'} · Efectivo {soles(today.byMethod.cash)} · Yape/Plin {soles(today.byMethod.yape)} · Tarjeta {soles(today.byMethod.card)}
-          </Text>
+    <div className="dashboard-container page-transition">
+      <PageHeader
+        title="Resumen de hoy"
+        subtitle={dayjs().format('dddd D [de] MMMM')}
+        actions={<Button icon={<ReloadOutlined />} onClick={load} loading={loading} size="large" style={{ borderRadius: 14 }}>Actualizar</Button>}
+      />
+
+      <div className="dash-top">
+        <div className="m-hero" style={{ marginBottom: 0 }}>
+          <span className="m-hero-label">{isAdmin ? 'Ventas de hoy · tienda' : 'Mis ventas de hoy'}</span>
+          {isAdmin && today.byMethod ? (
+            <>
+              <div className="m-hero-value">{soles(today.total ?? 0)}</div>
+              <span className="m-hero-sub">
+                {today.orders} venta{today.orders === 1 ? '' : 's'} · {today.units} prenda{today.units === 1 ? '' : 's'}
+              </span>
+              <div className="m-hero-split">
+                <div><span>Efectivo</span><strong>{soles(today.byMethod.cash)}</strong></div>
+                <div><span>Yape/Plin</span><strong>{soles(today.byMethod.yape)}</strong></div>
+                <div><span>Tarjeta</span><strong>{soles(today.byMethod.card)}</strong></div>
+              </div>
+            </>
+          ) : (
+            <div className="mv-count">
+              <span className="m-hero-value">{today.orders}</span>
+              <span>venta{today.orders === 1 ? '' : 's'} · {today.units} prenda{today.units === 1 ? '' : 's'}</span>
+            </div>
+          )}
         </div>
-        <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>Actualizar</Button>
+
+        <div className="dash-side">
+          <div className="m-tiles" style={{ marginBottom: 0 }}>
+            <Link to="/cash" className="m-tile">
+              <span>Mi caja</span>
+              <strong>{summary.cashSession ? (isAdmin ? soles(summary.cashSession.expectedBalance ?? 0) : 'Abierta') : 'Cerrada'}</strong>
+            </Link>
+            <Link to="/inventory" className="m-tile">
+              <span>Stock bajo</span>
+              <strong style={{ color: summary.lowStock.length ? '#c0392b' : undefined }}>
+                {summary.lowStock.length} talla{summary.lowStock.length === 1 ? '' : 's'}
+              </strong>
+            </Link>
+          </div>
+          <Link to="/pos">
+            <Button type="primary" block icon={<PlusOutlined />} className="m-cta">Nueva venta</Button>
+          </Link>
+        </div>
       </div>
 
-      <Row gutter={[24, 24]}>
-        {stats.map((stat, idx) => (
-          <Col xs={24} sm={12} lg={6} key={stat.title}>
-            <Card
-              className="glass-card stagger-card"
-              variant="borderless"
-              style={{ overflow: 'hidden', position: 'relative', animationDelay: `${idx * 0.1}s` }}
-            >
-              <div style={{ position: 'absolute', right: '-10px', bottom: '-10px', fontSize: '64px', opacity: 0.05, color: stat.color }}>
-                {stat.icon}
-              </div>
-              <Statistic
-                title={<Text type="secondary" style={{ fontSize: '14px' }}>{stat.title}</Text>}
-                value={stat.value}
-                prefix={stat.icon}
-                styles={{ content: { color: stat.color, fontWeight: 700, fontSize: '24px' } }}
-              />
-            </Card>
-          </Col>
-        ))}
-      </Row>
-
-      <Row gutter={[24, 24]} style={{ marginTop: '24px' }}>
-        <Col xs={24} lg={16}>
-          <Card
-            title={<Title level={4} style={{ margin: 0 }}>Ventas recientes</Title>}
-            extra={<Link to="/pos">Nueva venta</Link>}
-            className="glass-card"
-            variant="borderless"
-          >
-            <Table
-              rowKey="id"
-              columns={columns}
-              dataSource={summary.recent}
-              pagination={false}
-              scroll={{ x: true }}
-              locale={{ emptyText: 'Aún no hay ventas' }}
-              style={{ background: 'transparent' }}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} lg={8}>
-          <Card
-            title={<Title level={4} style={{ margin: 0 }}>Stock bajo</Title>}
-            extra={<Link to="/inventory">Inventario</Link>}
-            className="glass-card"
-            variant="borderless"
-          >
-            <List
-              size="small"
-              dataSource={summary.lowStock}
-              locale={{ emptyText: 'Todo con stock' }}
-              renderItem={(v) => (
-                <List.Item>
-                  <Text>{v.productName} <Tag>Talla {v.size}</Tag></Text>
-                  <Text strong type={v.stock === 0 ? 'danger' : 'warning'}>{v.stock === 0 ? 'Agotado' : `${v.stock} uds`}</Text>
-                </List.Item>
-              )}
-            />
-          </Card>
-        </Col>
-      </Row>
+      <div className="dash-lists">
+        {recentList}
+        {lowStockList}
+      </div>
     </div>
   );
 };

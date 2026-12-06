@@ -1,11 +1,9 @@
 import {
-  List,
   Avatar,
   Button,
   Space,
   Typography,
   Form,
-  Modal,
   InputNumber,
   Input,
   Select,
@@ -16,6 +14,8 @@ import { useState } from 'react';
 import { Product, ProductVariant } from '../../../types';
 import { useAuth } from '../../../context/AuthContext';
 import { inventoryService } from '../services/inventoryService';
+import { ListRow, RowList } from '../../../components/RowList';
+import { Sheet } from '../../../components/Sheet';
 
 const { Text } = Typography;
 
@@ -84,7 +84,9 @@ export const VariantsList = ({ product, onClose, onStockUpdated }: VariantsListP
     }
   };
 
+  // One dialog at a time: the size list closes and the adjust/report one opens.
   const open = (variant: ProductVariant) => {
+    onClose();
     setSelectedVariant(variant);
     setMode(isAdmin ? 'adjust' : 'report');
     if (!isAdmin) reportForm.setFieldsValue({ countedStock: variant.stock });
@@ -96,62 +98,56 @@ export const VariantsList = ({ product, onClose, onStockUpdated }: VariantsListP
 
   return (
     <>
-      <Modal
-        title={product ? `Variantes — ${product.name}` : ''}
-        open={!!product}
-        onCancel={onClose}
-        footer={null}
-        width={680}
-        centered
-        styles={{ container: { borderRadius: '20px', padding: '28px' } }}
-      >
-        <List
-          dataSource={product?.variants ?? []}
-          locale={{ emptyText: 'Sin variantes registradas' }}
+      <Sheet title={product ? `Tallas — ${product.name}` : ''} open={!!product} onClose={onClose} width={680}>
+        <RowList
+          items={product?.variants ?? []}
+          rowKey="id"
+          empty={<Text type="secondary">Sin variantes registradas</Text>}
           renderItem={(variant) => (
-            <List.Item
-              actions={[
+            <ListRow
+              avatar={
+                <Avatar style={{ backgroundColor: '#6C4947', fontWeight: 700 }}>
+                  {variant.size}
+                </Avatar>
+              }
+              title={
+                <Space size={8} wrap>
+                  <Text strong>Talla {variant.size}</Text>
+                  <Text type="secondary">S/ {Number(variant.price).toFixed(2)}</Text>
+                </Space>
+              }
+              description={
+                <>
+                  <Text type={variant.stock === 0 ? 'danger' : undefined} style={{ fontSize: 13 }}>
+                    {variant.stock === 0 ? 'Agotado' : `${variant.stock} en stock`}
+                  </Text>
+                  <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                    <BarcodeOutlined /> {variant.barcode}{variant.sku ? ` · ${variant.sku}` : ''}
+                  </Text>
+                </>
+              }
+              extra={
                 <Button
-                  key="action"
                   icon={isAdmin ? <StockOutlined /> : <FlagOutlined />}
                   size="small"
                   onClick={() => open(variant)}
                 >
                   {isAdmin ? 'Ajustar' : 'Reportar diferencia'}
                 </Button>
-              ]}
-            >
-              <List.Item.Meta
-                avatar={
-                  <Avatar style={{ backgroundColor: '#6C4947', fontWeight: 700 }}>
-                    {variant.size}
-                  </Avatar>
-                }
-                title={
-                  <Space>
-                    <Text strong>{variant.sku || '—'}</Text>
-                    <Text type="secondary">
-                      <BarcodeOutlined /> {variant.barcode}
-                    </Text>
-                  </Space>
-                }
-                description={`Stock: ${variant.stock} uds  ·  Precio: S/ ${Number(variant.price).toFixed(2)}`}
-              />
-            </List.Item>
+              }
+            />
           )}
         />
-      </Modal>
+      </Sheet>
 
-      <Modal
+      <Sheet
         title={`Ajustar stock — Talla ${selectedVariant?.size}`}
         open={mode === 'adjust'}
-        onCancel={close}
+        onClose={close}
         onOk={() => adjustForm.submit()}
-        okText="Confirmar Ajuste"
-        cancelText="Cancelar"
-        confirmLoading={submitting}
-        centered
-        styles={{ container: { borderRadius: '16px' } }}
+        okText="Confirmar ajuste"
+        okLoading={submitting}
+        forceRender
       >
         <Form form={adjustForm} layout="vertical" onFinish={handleAdjustStock} style={{ marginTop: '16px' }}>
           <Form.Item
@@ -184,18 +180,16 @@ export const VariantsList = ({ product, onClose, onStockUpdated }: VariantsListP
             </Select>
           </Form.Item>
         </Form>
-      </Modal>
+      </Sheet>
 
-      <Modal
+      <Sheet
         title={`Reportar diferencia — Talla ${selectedVariant?.size}`}
         open={mode === 'report'}
-        onCancel={close}
+        onClose={close}
         onOk={() => reportForm.submit()}
         okText="Enviar a la administradora"
-        cancelText="Cancelar"
-        confirmLoading={submitting}
-        centered
-        styles={{ container: { borderRadius: '16px' } }}
+        okLoading={submitting}
+        forceRender
       >
         <Form form={reportForm} layout="vertical" onFinish={handleReport} style={{ marginTop: '16px' }}>
           <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
@@ -227,7 +221,7 @@ export const VariantsList = ({ product, onClose, onStockUpdated }: VariantsListP
           </Form.Item>
           <Text type="secondary" style={{ fontSize: 12 }}>El stock no cambia hasta que la administradora lo apruebe.</Text>
         </Form>
-      </Modal>
+      </Sheet>
     </>
   );
 };

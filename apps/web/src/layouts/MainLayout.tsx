@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layout, Menu, Typography, Avatar, Space, Button, Badge, Breadcrumb, Divider, Tooltip, Drawer, Grid } from 'antd';
+import { Layout, Menu, Typography, Avatar, Space, Button, Badge, Breadcrumb, Divider, Tooltip, Drawer } from 'antd';
 import { 
   ShoppingOutlined, 
   InboxOutlined, 
@@ -10,11 +10,14 @@ import {
   BellOutlined,
   TransactionOutlined,
   HomeOutlined,
-  MenuOutlined
+  AppstoreOutlined,
+  RightOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ProfileDrawer } from '../modules/users/components/ProfileDrawer';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 const { Header, Content, Sider } = Layout;
 const { Title, Text } = Typography;
@@ -28,22 +31,28 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const { user, logout } = useAuth();
   const location = useLocation();
   const [isProfileOpen, setIsProfileOpen] = React.useState(false);
-  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
-  const isMobile = !Grid.useBreakpoint().lg;
+  const [isMoreOpen, setIsMoreOpen] = React.useState(false);
+  const isMobile = useIsMobile();
   const gutter = isMobile ? 16 : 40;
 
   const allMenuItems: any[] = [
     {
       key: '/',
       icon: <DashboardOutlined />,
-      label: <Link to="/">Dashboard</Link>,
+      label: <Link to="/">Inicio</Link>,
       breadcrumbName: 'Inicio',
     },
     {
       key: '/pos',
       icon: <ShoppingOutlined />,
       label: <Link to="/pos">Nueva Venta</Link>,
-      breadcrumbName: 'POS',
+      breadcrumbName: 'Nueva Venta',
+    },
+    {
+      key: '/sales',
+      icon: <UnorderedListOutlined />,
+      label: <Link to="/sales">{user?.role === 'admin' ? 'Ventas' : 'Mis ventas'}</Link>,
+      breadcrumbName: user?.role === 'admin' ? 'Ventas' : 'Mis ventas',
     },
     {
       key: '/inventory',
@@ -56,18 +65,19 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       icon: <HistoryOutlined />,
       label: <Link to="/history">Historial</Link>,
       breadcrumbName: 'Historial',
+      adminOnly: true,
     },
     {
       key: '/cash',
       icon: <TransactionOutlined />,
-      label: <Link to="/cash">Arqueo de Caja</Link>,
-      breadcrumbName: 'Arqueo',
+      label: <Link to="/cash">Caja</Link>,
+      breadcrumbName: 'Caja',
     },
     {
       key: '/users',
       icon: <UserOutlined />,
-      label: <Link to="/users">Usuarios</Link>,
-      breadcrumbName: 'Gestión de Personal',
+      label: <Link to="/users">Personal</Link>,
+      breadcrumbName: 'Personal',
       adminOnly: true,
     },
   ];
@@ -88,6 +98,24 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   ];
 
   const currentItem = allMenuItems.find(item => item.key === location.pathname);
+
+  // Phone navigation: the four daily screens as tabs, the rest under "Más".
+  const tabItems = [
+    { key: '/', icon: <DashboardOutlined />, label: 'Inicio' },
+    { key: '/pos', icon: <ShoppingOutlined />, label: 'Vender' },
+    { key: '/inventory', icon: <InboxOutlined />, label: 'Inventario' },
+    { key: '/cash', icon: <TransactionOutlined />, label: 'Caja' },
+  ];
+  const moreItems = [
+    { key: '/sales', icon: <UnorderedListOutlined />, label: user?.role === 'admin' ? 'Ventas' : 'Mis ventas' },
+    ...(user?.role === 'admin'
+      ? [
+          { key: '/history', icon: <HistoryOutlined />, label: 'Historial de movimientos' },
+          { key: '/users', icon: <UserOutlined />, label: 'Personal' },
+        ]
+      : []),
+  ];
+  const moreActive = moreItems.some((item) => item.key === location.pathname);
   if (currentItem && location.pathname !== '/') {
     breadcrumbItems.push({
       title: <span>{currentItem.breadcrumbName}</span>,
@@ -123,7 +151,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           mode="inline"
           selectedKeys={[location.pathname]}
           items={menuItems}
-          onClick={() => setIsMenuOpen(false)}
           style={{ borderRight: 0, padding: '0 12px' }}
         />
     </>
@@ -142,24 +169,24 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             left: 0,
             top: 0,
             bottom: 0,
-            zIndex: 1001,
+            zIndex: 101,
             borderRadius: 0,
           }}
         >
           {sidebar}
         </Sider>
       )}
-      <Drawer
-        placement="left"
-        size={260}
-        open={isMobile && isMenuOpen}
-        onClose={() => setIsMenuOpen(false)}
-        styles={{ body: { padding: 0 } }}
-      >
-        {sidebar}
-      </Drawer>
 
       <Layout style={{ marginLeft: isMobile ? 0 : 260, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+        {isMobile ? (
+          // Phones: a compact app bar with just the screen name and the profile.
+          <header className="m-appbar">
+            <h1 className="m-appbar-title">{currentItem?.breadcrumbName || 'Inicio'}</h1>
+            <button type="button" className="m-appbar-avatar" onClick={() => setIsProfileOpen(true)} aria-label="Mi perfil">
+              <Avatar size={36} icon={<UserOutlined />} style={{ backgroundColor: '#3b2726' }} />
+            </button>
+          </header>
+        ) : (
         <Header 
           className="glass-header" 
           style={{ 
@@ -174,12 +201,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             borderBottom: '1px solid rgba(108, 73, 71, 0.08)',
             position: 'sticky',
             top: 0,
-            zIndex: 1000,
+            zIndex: 100,
           }}
         >
-          {isMobile && (
-            <Button type="text" icon={<MenuOutlined />} onClick={() => setIsMenuOpen(true)} style={{ marginRight: 12 }} />
-          )}
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', lineHeight: '1.2', flex: 1, minWidth: 0 }}>
             <Breadcrumb items={breadcrumbItems} style={{ fontSize: '11px', marginBottom: '4px', opacity: 0.6 }} />
             <Title level={4} style={{ margin: 0, fontWeight: 800, color: '#6C4947', fontSize: '20px' }}>
@@ -253,11 +277,68 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             </Tooltip>
           </Space>
         </Header>
+        )}
 
-        <Content style={{ padding: gutter, height: 'calc(100vh - 80px)', overflow: 'auto' }} className="page-transition">
+        <Content
+          style={isMobile ? { padding: `8px ${gutter}px 96px` } : { padding: gutter, height: 'calc(100vh - 80px)', overflow: 'auto' }}
+          className="page-transition"
+        >
           {children}
         </Content>
       </Layout>
+
+      {isMobile && (
+        <>
+          <nav className="m-tabbar">
+            {tabItems.map((tab) => (
+              <Link key={tab.key} to={tab.key} className={`m-tab${location.pathname === tab.key ? ' active' : ''}`}>
+                <span className="m-tab-icon">{tab.icon}</span>
+                <span>{tab.label}</span>
+              </Link>
+            ))}
+            <button type="button" className={`m-tab${moreActive ? ' active' : ''}`} onClick={() => setIsMoreOpen(true)}>
+              <span className="m-tab-icon"><AppstoreOutlined /></span>
+              <span>Más</span>
+            </button>
+          </nav>
+
+          <Drawer
+            placement="bottom"
+            open={isMoreOpen}
+            onClose={() => setIsMoreOpen(false)}
+            closable={false}
+            size="auto"
+            styles={{ section: { borderRadius: '24px 24px 0 0' }, body: { padding: '8px 16px 24px' } }}
+          >
+            <div className="m-sheet-handle" />
+            <div className="m-sheet-user">
+              <Avatar size={44} icon={<UserOutlined />} style={{ backgroundColor: '#3b2726' }} />
+              <div>
+                <Text strong style={{ display: 'block' }}>{user?.fullName || 'Usuario'}</Text>
+                <Text type="secondary" style={{ fontSize: 12 }}>{user?.role === 'admin' ? 'Administradora' : 'Vendedora'}</Text>
+              </div>
+            </div>
+            <div className="m-sheet-list">
+              {moreItems.map((item) => (
+                <Link key={item.key} to={item.key} className="m-sheet-item" onClick={() => setIsMoreOpen(false)}>
+                  <span className="m-sheet-icon">{item.icon}</span>
+                  <span style={{ flex: 1 }}>{item.label}</span>
+                  <RightOutlined style={{ fontSize: 12, color: '#b39a93' }} />
+                </Link>
+              ))}
+              <button type="button" className="m-sheet-item" onClick={() => { setIsMoreOpen(false); setIsProfileOpen(true); }}>
+                <span className="m-sheet-icon"><UserOutlined /></span>
+                <span style={{ flex: 1 }}>Mi perfil y contraseña</span>
+                <RightOutlined style={{ fontSize: 12, color: '#b39a93' }} />
+              </button>
+              <button type="button" className="m-sheet-item danger" onClick={logout}>
+                <span className="m-sheet-icon"><LogoutOutlined /></span>
+                <span style={{ flex: 1 }}>Cerrar sesión</span>
+              </button>
+            </div>
+          </Drawer>
+        </>
+      )}
 
       <ProfileDrawer 
         open={isProfileOpen} 

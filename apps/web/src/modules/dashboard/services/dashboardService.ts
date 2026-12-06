@@ -1,22 +1,23 @@
 import { apiFetch, errorMessage, getAuthHeaders as getHeaders } from '../../../lib/auth';
 
+// Money fields only come for admins: a seller gets counts (blind cash count).
 export interface DashboardSummary {
   today: {
     orders: number;
-    total: number;
+    total?: number;
     units: number;
-    byMethod: { cash: number; yape: number; card: number; other: number };
+    byMethod?: { cash: number; yape: number; card: number; other: number };
   };
   recent: {
     id: number;
     createdAt: string;
-    total: number;
+    total?: number;
     sellerName: string | null;
     units: number;
     methods: string[];
   }[];
   lowStock: { variantId: number; productName: string; size: string; stock: number }[];
-  cashSession: { id: number; expectedBalance: number; openedAt: string } | null;
+  cashSession: { id: number; expectedBalance?: number; openedAt: string } | null;
 }
 
 export const dashboardService = {

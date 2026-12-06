@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Drawer, Empty, List, Segmented, Space, Spin, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Empty, Segmented, Space, Spin, Tag, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { ListRow, RowList } from '../../../components/RowList';
 import { inventoryService, type ReportStatus, type StockReport } from '../services/inventoryService';
 
 const { Text } = Typography;
@@ -91,27 +92,26 @@ export const ReportsDrawer = ({ open, isAdmin, onClose, onReviewed }: ReportsDra
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
       ) : (
-        <List
-          dataSource={reports}
-          locale={{ emptyText: <Empty description="Sin reportes" /> }}
+        <RowList
+          items={reports}
+          rowKey="id"
+          empty={<Empty description="Sin reportes" />}
           renderItem={(report) => {
             const delta = report.countedStock - report.systemStock;
             return (
-              <List.Item
-                actions={
-                  isAdmin && report.status === 'pending'
-                    ? [
-                        <Button key="ok" type="primary" size="small" icon={<CheckOutlined />} loading={busyId === report.id} onClick={() => review(report, 'approve')}>
+              <ListRow
+                  extra={
+                    isAdmin && report.status === 'pending' ? (
+                      <Space orientation="vertical" size={6}>
+                        <Button type="primary" size="small" block icon={<CheckOutlined />} loading={busyId === report.id} onClick={() => review(report, 'approve')}>
                           Aprobar
-                        </Button>,
-                        <Button key="no" size="small" icon={<CloseOutlined />} disabled={busyId === report.id} onClick={() => review(report, 'reject')}>
+                        </Button>
+                        <Button size="small" block icon={<CloseOutlined />} disabled={busyId === report.id} onClick={() => review(report, 'reject')}>
                           Rechazar
-                        </Button>,
-                      ]
-                    : undefined
-                }
-              >
-                <List.Item.Meta
+                        </Button>
+                      </Space>
+                    ) : undefined
+                  }
                   title={
                     <Space wrap>
                       <Text strong>{report.productName}</Text>
@@ -134,8 +134,7 @@ export const ReportsDrawer = ({ open, isAdmin, onClose, onReviewed }: ReportsDra
                       </Text>
                     </Space>
                   }
-                />
-              </List.Item>
+              />
             );
           }}
         />

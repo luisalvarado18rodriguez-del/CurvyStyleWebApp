@@ -15,19 +15,23 @@ import {
   Empty,
   Badge,
   Card,
-  List,
   Tooltip,
   Divider,
   App,
   Spin,
   Upload,
   Image,
-  Popconfirm
+  Popconfirm,
+  Tabs,
+  Dropdown
 } from 'antd';
 
 import {
   PlusOutlined,
   SearchOutlined,
+  MoreOutlined,
+  FlagOutlined as FlagIcon,
+  DeleteOutlined as DeleteIcon,
   EditOutlined,
   AppstoreOutlined,
   GlobalOutlined,
@@ -45,15 +49,38 @@ import {
 
 import { useAuth } from '../../../context/AuthContext';
 import { inventoryService } from '../services/inventoryService';
+import { useIsMobile } from '../../../hooks/useIsMobile';
+import { Floating } from '../../../components/Floating';
+import { PageHeader } from '../../../components/PageHeader';
+import { activateOnKey } from '../../../lib/a11y';
 import { VariantsList } from '../components/VariantsList';
 import { ReportsDrawer } from '../components/ReportsDrawer';
+import { CatalogManager } from '../components/CatalogManager';
+import type { CatalogEntry, CatalogKind } from '../services/inventoryService';
 import { Product } from '../../../types';
 import { imageSrc } from '../../../lib/images';
 
 const { Title, Text } = Typography;
 
+// Only standard sizes, so nobody types "xl " or "Xl" and splits the stock.
+const SIZE_OPTIONS = [
+  { label: 'Letras', options: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'].map((v) => ({ label: v, value: v })) },
+  { label: 'Números', options: ['26', '28', '30', '32', '34', '36', '38', '40', '42', '44', '46', '48', '50'].map((v) => ({ label: v, value: v })) },
+  { label: 'Otras', options: [{ label: 'Talla única', value: 'Única' }] },
+];
+
+// Shown when the list has no match: new entries are created by an admin in
+// the management tab, never typed into a product.
+const CatalogHint = ({ label, onOpen }: { label: string; onOpen: () => void }) => (
+  <div style={{ padding: '8px 4px', textAlign: 'center' }}>
+    <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>No está en la lista.</Text>
+    <Button type="link" size="small" onClick={onOpen}>Gestionar {label === 'categoría' ? 'categorías' : 'procedencias'}</Button>
+  </div>
+);
+
 export const InventoryPage = () => {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
+  const isMobile = useIsMobile();
 
   const { user } = useAuth();
   // Only admins change the catalogue or the stock; sellers report differences.
@@ -64,14 +91,17 @@ export const InventoryPage = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [inventory, setInventory] = useState<Product[]>([]);
-  const [origins, setOrigins] = useState<any[]>([]);
+  const [origins, setOrigins] = useState<CatalogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [searchText, setSearchText] = useState('');
   // Stored value (R2 key, or a data: URL on older products) and its preview.
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [categories, setCategories] = useState<CatalogEntry[]>([]);
+  const [tab, setTab] = useState('products');
   const [form] = Form.useForm();
+  const [formInitial, setFormInitial] = useState<Record<string, unknown> | null>(null);
 
   const fetchInventory = async () => {
     setLoading(true);
@@ -85,13 +115,29 @@ export const InventoryPage = () => {
     }
   };
 
-  const fetchOrigins = async () => {
+  // Master data: the form only picks from these lists (with archived ones, so
+  // a product that already has one still shows its name).
+  const fetchCatalogs = async () => {
     try {
-      const data = await inventoryService.getOrigins();
-      setOrigins(Array.isArray(data) ? data : []);
+      const [cats, origs] = await Promise.all([
+        inventoryService.getCatalog('categories', true),
+        inventoryService.getCatalog('origins', true),
+      ]);
+      setCategories(cats);
+      setOrigins(origs);
     } catch {
-      console.error('Error al cargar orígenes');
+      console.error('Error al cargar categorías y procedencias');
     }
+  };
+
+  const pickerOptions = (rows: CatalogEntry[], currentId?: number | null) =>
+    rows
+      .filter((r) => r.active || r.id === currentId)
+      .map((r) => ({ label: r.active ? r.name : `${r.name} (archivada)`, value: r.id }));
+
+  const openCatalogTab = (key: CatalogKind) => {
+    setIsModalOpen(false);
+    setTab(key);
   };
 
   const fetchPendingReports = async () => {
@@ -105,7 +151,7 @@ export const InventoryPage = () => {
 
   useEffect(() => {
     fetchInventory();
-    fetchOrigins();
+    fetchCatalogs();
     fetchPendingReports();
   }, []);
 
@@ -121,11 +167,19 @@ export const InventoryPage = () => {
     );
   }, [inventory, searchText]);
 
+  // The modal's Form only exists while it is open, so its values are loaded
+  // once it has mounted rather than before opening it.
+  useEffect(() => {
+    if (!isModalOpen || !formInitial) return;
+    form.resetFields();
+    form.setFieldsValue(formInitial);
+    setFormInitial(null);
+  }, [isModalOpen, formInitial]);
+
   const openCreateModal = () => {
     setEditingProduct(null);
     setImageBase64(null);
-    form.resetFields();
-    form.setFieldsValue({ variants: [{ size: 'M', price: 0, stock: 0, barcode: '', sku: '' }] });
+    setFormInitial({ variants: [{ size: 'M', price: 0, stock: 0, barcode: '', sku: '' }] });
     setIsModalOpen(true);
   };
 
@@ -133,9 +187,9 @@ export const InventoryPage = () => {
     setEditingProduct(product);
     // Restore existing image so the preview shows
     setImageBase64(product.imageUrl ?? null);
-    form.setFieldsValue({
+    setFormInitial({
       name: product.name,
-      category: product.category ? [product.category] : [],
+      categoryId: product.categoryId ?? undefined,
       originId: product.originId,
       description: product.description,
       variants: product.variants || []
@@ -147,14 +201,13 @@ export const InventoryPage = () => {
     try {
       setSubmitting(true);
       
-      const category = Array.isArray(values.category) ? values.category[0] : values.category;
       // Existing variants keep their id; their stock is changed with "Ajustar",
       // so it is only sent for new ones.
       const payload = {
         name: values.name,
         description: values.description || null,
         originId: values.originId ?? null,
-        category: category || null,
+        categoryId: values.categoryId ?? null,
         imageUrl: imageBase64 || null,
         variants: (values.variants ?? []).map((v: any) => ({
           ...(v.id ? { id: v.id } : { stock: Number(v.stock ?? 0) }),
@@ -189,9 +242,8 @@ export const InventoryPage = () => {
   const handleGenerateSKU = (index: number) => {
     const values = form.getFieldsValue();
     const name = (values.name || '').substring(0, 3).toUpperCase();
-    const cat = Array.isArray(values.category) && values.category[0] 
-      ? values.category[0].substring(0, 3).toUpperCase() 
-      : 'GEN';
+    const categoryName = categories.find((c) => c.id === values.categoryId)?.name;
+    const cat = categoryName ? categoryName.substring(0, 3).toUpperCase() : 'GEN';
     const variant = values.variants[index];
     const size = (variant?.size || 'U').toUpperCase();
     
@@ -221,6 +273,53 @@ export const InventoryPage = () => {
     } catch (error: any) {
       message.error(error.message || 'Error al eliminar el producto');
     }
+  };
+
+  const confirmDelete = (product: Product) =>
+    modal.confirm({
+      title: `Eliminar "${product.name}"`,
+      content: 'Los códigos de barras y SKUs quedarán disponibles.',
+      okText: 'Sí, eliminar',
+      okButtonProps: { danger: true },
+      cancelText: 'No',
+      onOk: () => handleDelete(product.id),
+    });
+
+  // Phones: a compact row; tapping it opens the sizes.
+  const renderProductRow = (product: Product) => {
+    const stock = product.totalStock ?? 0;
+    return (
+      <div key={product.id} className="m-row" role="button" tabIndex={0} aria-label={`Ver tallas de ${product.name}`} onClick={() => setSelectedProduct(product)} onKeyDown={activateOnKey(() => setSelectedProduct(product))} style={{ cursor: 'pointer' }}>
+        <div className="m-thumb">
+          {product.imageUrl ? <img src={imageSrc(product.imageUrl)} alt="" /> : <SkinOutlined />}
+        </div>
+        <div className="m-row-main">
+          <span className="m-row-title">{product.name}</span>
+          <span className="m-row-sub">
+            {[product.category || 'Sin categoría', product.originName].filter(Boolean).join(' · ')}
+          </span>
+          <span className="m-row-sub">
+            {product.variants?.length ?? 0} talla{(product.variants?.length ?? 0) !== 1 ? 's' : ''}
+          </span>
+        </div>
+        <div className="m-row-end">
+          <span className={`m-pill ${stock < 5 ? 'red' : 'green'}`}>{stock} uds</span>
+        </div>
+        {isAdmin && (
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'edit', icon: <EditOutlined />, label: 'Editar producto', onClick: ({ domEvent }) => { domEvent.stopPropagation(); openEditModal(product); } },
+                { key: 'delete', icon: <DeleteIcon />, label: 'Eliminar', danger: true, onClick: ({ domEvent }) => { domEvent.stopPropagation(); confirmDelete(product); } },
+              ],
+            }}
+          >
+            <Button type="text" icon={<MoreOutlined />} onClick={(e) => e.stopPropagation()} aria-label="Más acciones" />
+          </Dropdown>
+        )}
+      </div>
+    );
   };
 
   const renderProductCard = (product: Product) => (
@@ -312,7 +411,7 @@ export const InventoryPage = () => {
         }
         description={
           <div style={{ marginTop: '8px' }}>
-            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+            <Space orientation="vertical" size={4} style={{ width: '100%' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text type="secondary" style={{ fontSize: '13px' }}>
                   <TagOutlined /> {product.category || 'Sin categoría'}
@@ -337,65 +436,95 @@ export const InventoryPage = () => {
 
   return (
     <div className="inventory-container page-transition">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-        <div>
-          <Title level={2} style={{ margin: 0, fontWeight: 800 }}>Módulo de Inventario</Title>
-          <Text type="secondary">Gestiona tus existencias con vista rápida y control total.</Text>
-        </div>
-        <Space>
-          <Badge count={isAdmin ? pendingReports : 0}>
-            <Button
-              size="large"
-              icon={<FlagOutlined />}
-              onClick={() => setReportsOpen(true)}
-              style={{ height: '48px', borderRadius: '12px' }}
-            >
-              {isAdmin ? 'Reportes' : 'Mis reportes'}
-            </Button>
-          </Badge>
-          {isAdmin && (
-            <Button
-              type="primary"
-              size="large"
-              icon={<PlusOutlined />}
-              onClick={openCreateModal}
-              style={{ height: '48px', padding: '0 24px', borderRadius: '12px', fontWeight: 600 }}
-              className="stagger-1"
-            >
-              Nuevo Producto
-            </Button>
-          )}
-        </Space>
-      </div>
+      <PageHeader
+        title="Inventario"
+        subtitle="Prendas, tallas y stock de la tienda."
+        actions={
+          <>
+            <Badge count={isAdmin ? pendingReports : 0}>
+              <Button size="large" icon={<FlagOutlined />} onClick={() => setReportsOpen(true)} style={{ borderRadius: 14 }}>
+                {isAdmin ? 'Reportes' : 'Mis reportes'}
+              </Button>
+            </Badge>
+            {isAdmin && (
+              <Button type="primary" size="large" icon={<PlusOutlined />} onClick={openCreateModal} className="m-cta" style={{ paddingInline: 22 }}>
+                Nuevo producto
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      <div className="glass-card" style={{ padding: '16px', borderRadius: '16px', marginBottom: '28px' }}>
-        <Input
-          size="large"
-          prefix={<SearchOutlined style={{ color: '#D9C5BD' }} />}
-          placeholder="Buscar por nombre, categoría o procedencia..."
-          style={{ borderRadius: '12px', border: 'none', background: 'rgba(255,255,255,0.5)' }}
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          allowClear
-        />
-      </div>
+      {/* Products for everyone; categories and origins are managed by admins. */}
+      <Tabs
+        activeKey={tab}
+        onChange={setTab}
+        items={[
+          {
+            key: 'products',
+            label: 'Productos',
+            children: (
+              <>
+            {isMobile ? (
+              <div className="m-toolbar">
+                <Input
+                  className="m-search"
+                  prefix={<SearchOutlined style={{ color: '#c9a9a2' }} />}
+                  placeholder="Buscar prenda, categoría…"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  allowClear
+                />
+                <Badge count={isAdmin ? pendingReports : 0} size="small">
+                  <Button className="m-icon-btn" icon={<FlagIcon />} onClick={() => setReportsOpen(true)} aria-label="Reportes" />
+                </Badge>
+              </div>
+            ) : (
+              <div className="m-toolbar" style={{ marginBottom: 20 }}>
+                <Input
+                  className="m-search"
+                  prefix={<SearchOutlined style={{ color: '#c9a9a2' }} />}
+                  placeholder="Buscar por nombre, categoría o procedencia…"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  allowClear
+                />
+              </div>
+            )}
 
-      {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
-          <Spin size="large" />
-        </div>
-      ) : (
-        <List
-          grid={{ gutter: 24, xs: 1, sm: 2, md: 3, lg: 3, xl: 4, xxl: 4 }}
-          dataSource={filteredInventory}
-          locale={{ emptyText: <Empty description={searchText ? 'Sin resultados para tu búsqueda' : 'No hay productos registrados'} /> }}
-          renderItem={(item) => (
-            <List.Item>
-              {renderProductCard(item)}
-            </List.Item>
-          )}
-        />
-      )}
+            {loading ? (
+              <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
+                <Spin size="large" />
+              </div>
+            ) : (
+              // Same breakpoints the old List grid used: 1 to 4 cards per row.
+              filteredInventory.length === 0 ? (
+                <Empty description={searchText ? 'Sin resultados para tu búsqueda' : 'No hay productos registrados'} />
+              ) : (
+                isMobile ? (
+                  <div className="m-list">{filteredInventory.map(renderProductRow)}</div>
+                ) : (
+                <Row gutter={[24, 24]}>
+                  {filteredInventory.map((item) => (
+                    <Col key={item.id} xs={24} sm={12} md={8} xl={6}>
+                      {renderProductCard(item)}
+                    </Col>
+                  ))}
+                </Row>
+                )
+              )
+            )}
+              </>
+            ),
+          },
+          ...(isAdmin
+            ? [
+                { key: 'categories', label: 'Categorías', children: <CatalogManager kind="categories" onChanged={() => { fetchCatalogs(); fetchInventory(); }} /> },
+                { key: 'origins', label: 'Procedencias', children: <CatalogManager kind="origins" onChanged={() => { fetchCatalogs(); fetchInventory(); }} /> },
+              ]
+            : []),
+        ]}
+      />
 
       <Modal
         title={
@@ -406,9 +535,11 @@ export const InventoryPage = () => {
         open={isModalOpen}
         onCancel={() => { setIsModalOpen(false); form.resetFields(); setImageBase64(null); }}
         footer={null}
-        width={900}
-        centered
-        styles={{ container: { borderRadius: '20px', padding: '32px' } }}
+        // Phones: a full screen, like a "new item" page in an app.
+        width={isMobile ? '100%' : 900}
+        centered={!isMobile}
+        style={isMobile ? { top: 0, maxWidth: '100vw', margin: 0, paddingBottom: 0 } : undefined}
+        styles={{ container: isMobile ? { borderRadius: 0, padding: '20px 16px 32px', minHeight: '100vh' } : { borderRadius: '20px', padding: '32px' } }}
         destroyOnHidden
       >
         <Form form={form} layout="vertical" onFinish={handleSubmit} style={{ marginTop: '16px' }}>
@@ -424,24 +555,29 @@ export const InventoryPage = () => {
 
               <Row gutter={16}>
                 <Col span={12}>
-                  <Form.Item label="Categoría" name="category">
-                    <Select size="large" placeholder="Seleccionar o escribir..." mode="tags" maxCount={1}>
-                      <Select.Option value="Vestidos">Vestidos</Select.Option>
-                      <Select.Option value="Pantalones">Pantalones</Select.Option>
-                      <Select.Option value="Gala">Gala</Select.Option>
-                      <Select.Option value="Tops">Tops</Select.Option>
-                      <Select.Option value="Accesorios">Accesorios</Select.Option>
-                      <Select.Option value="Calzado">Calzado</Select.Option>
-                    </Select>
+                  <Form.Item label="Categoría" name="categoryId">
+                    <Select
+                      size="large"
+                      placeholder="Seleccionar..."
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      options={pickerOptions(categories, editingProduct?.categoryId)}
+                      notFoundContent={<CatalogHint label="categoría" onOpen={() => openCatalogTab('categories')} />}
+                    />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
-                  <Form.Item label="Procedencia" name="originId">
-                    <Select size="large" placeholder="Seleccionar origen..." allowClear>
-                      {origins.map((o) => (
-                        <Select.Option key={o.id} value={o.id}>{o.name}</Select.Option>
-                      ))}
-                    </Select>
+                  <Form.Item label="Procedencia" name="originId" extra="De dónde viene la prenda: Nacional, Importado, Gamarra...">
+                    <Select
+                      size="large"
+                      placeholder="Seleccionar..."
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      options={pickerOptions(origins, editingProduct?.originId)}
+                      notFoundContent={<CatalogHint label="procedencia" onOpen={() => openCatalogTab('origins')} />}
+                    />
                   </Form.Item>
                 </Col>
               </Row>
@@ -450,13 +586,13 @@ export const InventoryPage = () => {
             <Col span={10}>
               <Form.Item label="Imagen del Producto">
                 {imageBase64 ? (
-                  <div style={{ position: 'relative', width: '100%' }}>
+                  <div style={{ position: 'relative', display: 'inline-block' }}>
                     <Image
                       src={imageSrc(imageBase64)}
                       alt="preview"
+                      width={174}
+                      height={174}
                       style={{
-                        width: '100%',
-                        height: '174px',
                         objectFit: 'cover',
                         borderRadius: '12px',
                         border: '2px solid #f0e6e4',
@@ -533,7 +669,7 @@ export const InventoryPage = () => {
               </Divider>
 
               <Row gutter={10} style={{ marginBottom: '6px', paddingLeft: '4px' }}>
-                <Col flex="80px">
+                <Col flex="100px">
                   <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                     Talla
                   </Text>
@@ -558,7 +694,7 @@ export const InventoryPage = () => {
                     </Tooltip>
                   </Space>
                 </Col>
-                <Col flex="130px">
+                <Col flex="190px">
                   <Space size={4}>
                     <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                       SKU
@@ -571,28 +707,44 @@ export const InventoryPage = () => {
                 <Col flex="36px" />
               </Row>
 
-              <Form.List name="variants" initialValue={[{ size: 'M', price: 0, stock: 0, barcode: '', sku: '' }]}>
+              <Form.List name="variants">
                 {(fields, { add, remove }) => (
                   <>
                     {fields.map(({ key, name, ...restField }) => (
                       <Row key={key} gutter={10} align="middle" style={{ marginBottom: '10px' }}>
                         {/* Hidden field for ID to ensure updates work */}
                         <Form.Item name={[name, 'id']} hidden><input /></Form.Item>
-                        <Col flex="80px">
-                          <Form.Item {...restField} name={[name, 'size']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
-                            <Input placeholder="XS / S / M…" />
+                        <Col flex="100px">
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'size']}
+                            rules={[
+                              { required: true, message: ' ' },
+                              ({ getFieldValue }) => ({
+                                validator: (_, value) =>
+                                  value && (getFieldValue('variants') ?? []).filter((v: any) => v?.size === value).length > 1
+                                    ? Promise.reject(new Error('Talla repetida'))
+                                    : Promise.resolve(),
+                              }),
+                            ]}
+                            style={{ marginBottom: 0 }}
+                          >
+                            <Select placeholder="Talla" options={SIZE_OPTIONS} showSearch popupMatchSelectWidth={false} />
                           </Form.Item>
                         </Col>
                         <Col flex="120px">
                           <Form.Item {...restField} name={[name, 'price']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
-                            <InputNumber prefix="S/" style={{ width: '100%' }} min={0} precision={2} placeholder="0.00" />
+                            <InputNumber prefix="S/" style={{ width: '100%' }} min={0} precision={2} placeholder="0.00" controls={false} />
                           </Form.Item>
                         </Col>
                         <Col flex="90px">
+                          {/* Tooltip needs a DOM child: Form.Item cannot hold a ref. */}
                           <Tooltip title={form.getFieldValue(['variants', name, 'id']) ? 'El stock de una talla existente se cambia con "Ajustar"' : undefined}>
+                            <div>
                             <Form.Item {...restField} name={[name, 'stock']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
-                              <InputNumber style={{ width: '100%' }} min={0} precision={0} placeholder="0" disabled={!!form.getFieldValue(['variants', name, 'id'])} />
+                              <InputNumber style={{ width: '100%' }} min={0} precision={0} placeholder="0" controls={false} disabled={!!form.getFieldValue(['variants', name, 'id'])} />
                             </Form.Item>
+                            </div>
                           </Tooltip>
                         </Col>
                         <Col flex="auto">
@@ -603,6 +755,7 @@ export const InventoryPage = () => {
                             style={{ marginBottom: 0 }}
                           >
                             <Input 
+                              allowClear
                               placeholder="Escanear o generar" 
                               suffix={
                                 <Tooltip title="Generar código aleatorio">
@@ -615,9 +768,10 @@ export const InventoryPage = () => {
                             />
                           </Form.Item>
                         </Col>
-                        <Col flex="130px">
+                        <Col flex="190px">
                           <Form.Item {...restField} name={[name, 'sku']} style={{ marginBottom: 0 }}>
                             <Input 
+                              allowClear
                               placeholder="SKU Interno" 
                               suffix={
                                 <Tooltip title="Generar SKU automático">
@@ -646,7 +800,7 @@ export const InventoryPage = () => {
                     ))}
                     <Button
                       type="dashed"
-                      onClick={() => add({ size: '', price: 0, stock: 0, barcode: '', sku: '' })}
+                      onClick={() => add({ size: undefined, price: 0, stock: 0, barcode: '', sku: '' })}
                       block
                       icon={<PlusOutlined />}
                       style={{ marginTop: '4px', borderColor: '#D9C5BD', color: '#6C4947' }}
@@ -669,6 +823,14 @@ export const InventoryPage = () => {
           </div>
         </Form>
       </Modal>
+
+      {isMobile && isAdmin && tab === 'products' && (
+        <Floating>
+          <Button type="primary" className="m-fab" icon={<PlusOutlined />} onClick={openCreateModal}>
+            Nuevo
+          </Button>
+        </Floating>
+      )}
 
       <VariantsList
         product={selectedProduct}

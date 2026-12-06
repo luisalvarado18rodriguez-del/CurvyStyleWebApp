@@ -26,13 +26,50 @@ body {
   min-height: 100vh;
 }
 
+/* One card style for the whole app: white, soft border, very rounded (the
+   same look as the lists and the dark summary cards). */
 .glass-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: 0 8px 32px 0 rgba(108, 73, 71, 0.08) !important;
+  background: #fff;
+  border: 1px solid #f0e6e2 !important;
+  box-shadow: 0 10px 28px -22px rgba(59, 39, 38, 0.45) !important;
   border-radius: 20px;
+}
+
+.glass-card.ant-card .ant-card-head {
+  border-bottom: 1px solid #f3ebe8;
+}
+
+.glass-card.ant-card .ant-card-head-title {
+  color: #3b2726;
+  font-weight: 700;
+}
+
+/* Desktop page title, the same on every screen */
+.page-title.ant-typography {
+  margin: 0 0 4px;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  color: #3b2726;
+}
+
+.page-subtitle.ant-typography {
+  display: block;
+  margin-bottom: 20px;
+  color: #9a7f79;
+}
+
+/* Tables get the same rounded white container as lists */
+.ant-table-wrapper .ant-table {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: #fbf6f4 !important;
+  color: #9a7f79 !important;
+  font-size: 12px;
+  font-weight: 700 !important;
 }
 
 .glass-header {
@@ -42,22 +79,14 @@ body {
   z-index: 1000;
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
+/* Scrollbars hidden everywhere; pages, lists and tables still scroll
+   (wheel, touch, trackpad, keyboard). */
+* {
+  scrollbar-width: none;
 }
 
-::-webkit-scrollbar-track {
-  background: var(--bg-layout);
-}
-
-::-webkit-scrollbar-thumb {
-  background: #D9C5BD;
-  border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--primary-color);
+*::-webkit-scrollbar {
+  display: none;
 }
 
 /* Layout animations */
@@ -111,3 +140,658 @@ body {
   }
 }
 
+
+/* Nueva Venta on phones/tablets: the cart lives in a bar pinned to the
+   bottom that opens it as a sheet. */
+.pos-cart-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  /* Sits right above the bottom tab bar. */
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: #3b2726;
+  color: #fffaf8;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 16px 32px -12px rgba(59, 39, 38, 0.55);
+}
+
+.pos-cart-bar-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: rgba(255, 250, 248, 0.8);
+}
+
+.pos-cart-bar-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.pos-cart-bar-cta {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 250, 248, 0.14);
+}
+
+/* ================= Phone app shell ================= */
+.m-appbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  padding-top: calc(14px + env(safe-area-inset-top));
+  background: rgba(252, 246, 244, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.m-appbar-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  color: #3b2726;
+}
+
+.m-appbar-avatar {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.m-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 95;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid #f0e6e2;
+}
+
+.m-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: #a89590 !important;
+  cursor: pointer;
+}
+
+.m-tab-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 28px;
+  border-radius: 999px;
+  font-size: 18px;
+  transition: background 0.2s;
+}
+
+.m-tab.active {
+  color: #3b2726 !important;
+}
+
+.m-tab.active .m-tab-icon {
+  background: #3b2726;
+  color: #fffaf8;
+}
+
+.m-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: #e6d5cf;
+  margin: 0 auto 16px;
+}
+
+.m-sheet-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 16px;
+}
+
+.m-sheet-list {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid #f0e6e2;
+}
+
+.m-sheet-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  color: #3b2726 !important;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-sheet-item + .m-sheet-item {
+  border-top: 1px solid #f3ebe8;
+}
+
+.m-sheet-item.danger {
+  color: #c0392b !important;
+}
+
+.m-sheet-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #f4e9e5;
+  font-size: 16px;
+}
+
+/* Lists that replace tables on phones */
+.m-list {
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #f0e6e2;
+}
+
+.m-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 0;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+button.m-row {
+  cursor: pointer;
+}
+
+.m-row + .m-row {
+  border-top: 1px solid #f3ebe8;
+}
+
+.m-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-row-title {
+  display: block;
+  font-weight: 700;
+  font-size: 15px;
+  color: #3b2726;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-row-sub {
+  display: block;
+  font-size: 12px;
+  color: #9a7f79;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-row-end {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.m-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  background: #f4e9e5;
+  display: grid;
+  place-items: center;
+  color: #c9a9a2;
+  font-size: 22px;
+  overflow: hidden;
+}
+
+.m-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.m-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f4e9e5;
+  color: #6c4947;
+}
+
+.m-pill.green { background: #e7f4ea; color: #2f7a45; }
+.m-pill.red { background: #fdecea; color: #c0392b; }
+.m-pill.amber { background: #fff4e0; color: #8a5a12; }
+
+.m-section-label {
+  display: block;
+  margin: 18px 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #b39a93;
+}
+
+.m-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.m-search.ant-input-affix-wrapper {
+  border-radius: 14px;
+  border: 0;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #f0e6e2;
+  padding: 10px 14px;
+}
+
+.m-icon-btn.ant-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+
+/* Floating "create" button above the tab bar */
+.m-fab.ant-btn {
+  position: fixed;
+  right: 16px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 90;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 18px;
+  font-weight: 700;
+  background: #3b2726;
+  border-color: #3b2726;
+  box-shadow: 0 14px 28px -10px rgba(59, 39, 38, 0.6);
+}
+
+/* Desktop-only page headers */
+@media (max-width: 991px) {
+  .desktop-only {
+    display: none !important;
+  }
+}
+
+/* Dark summary card at the top of a phone screen */
+.m-hero {
+  background: linear-gradient(160deg, #4a3130 0%, #2e1f1e 100%);
+  color: #fffaf8;
+  border-radius: 24px;
+  padding: 20px 20px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 18px 36px -22px rgba(46, 31, 30, 0.8);
+}
+
+.m-hero-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 250, 248, 0.75);
+}
+
+.m-hero-value {
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  margin: 10px 0 4px;
+}
+
+.m-hero-sub {
+  display: block;
+  font-size: 13px;
+  color: rgba(255, 250, 248, 0.7);
+}
+
+/* Cards breathe less on phones */
+@media (max-width: 991px) {
+  .glass-card.ant-card {
+    border-radius: 20px;
+  }
+
+  .glass-card.ant-card .ant-card-body {
+    padding: 16px;
+  }
+
+  .glass-card.ant-card .ant-card-head {
+    padding: 0 16px;
+    min-height: 48px;
+  }
+}
+
+.m-hero-split {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.m-hero-split > div {
+  background: rgba(255, 250, 248, 0.08);
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.m-hero-split span {
+  display: block;
+  font-size: 11px;
+  color: rgba(255, 250, 248, 0.65);
+}
+
+.m-hero-split strong {
+  font-size: 14px;
+}
+
+.m-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.m-tile {
+  background: #fff;
+  border: 1px solid #f0e6e2;
+  border-radius: 18px;
+  padding: 14px;
+  color: #3b2726 !important;
+}
+
+.m-tile span {
+  display: block;
+  font-size: 12px;
+  color: #9a7f79;
+}
+
+.m-tile strong {
+  font-size: 18px;
+}
+
+.m-cta.ant-btn {
+  height: 52px;
+  border-radius: 16px;
+  font-weight: 700;
+  font-size: 16px;
+  background: #3b2726;
+  border-color: #3b2726;
+}
+
+/* Caja: sales by method and the cash-drawer calculation */
+.cash-split {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cash-split > div {
+  background: #f8f1ef;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.cash-split span {
+  display: block;
+  font-size: 11px;
+  color: #9a7f79;
+}
+
+.cash-split strong {
+  font-size: 14px;
+  color: #3b2726;
+}
+
+.cash-calc {
+  border: 1px solid #f0e6e2;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.cash-calc > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 12px;
+  font-size: 14px;
+  color: #6c4947;
+}
+
+.cash-calc > div + div {
+  border-top: 1px solid #f3ebe8;
+}
+
+.cash-calc > div.total {
+  background: #3b2726;
+  color: #fffaf8;
+  font-weight: 700;
+}
+
+/* Mis ventas (vendedora): confirmation list of the open cash session */
+.mv-hero .m-hero-label {
+  gap: 8px;
+}
+
+.mv-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.18);
+}
+
+.mv-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+
+.mv-count .m-hero-value {
+  font-size: 56px;
+  margin: 0;
+}
+
+.mv-count > span:last-child {
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(255, 250, 248, 0.85);
+}
+
+.mv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mv-card {
+  width: 100%;
+  border: 1px solid #f0e6e2;
+  background: #fff;
+  border-radius: 20px;
+  padding: 14px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -20px rgba(59, 39, 38, 0.5);
+  animation: done-rise 0.35s ease-out both;
+}
+
+.mv-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mv-ok {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e7f4ea;
+  color: #2f7a45;
+  font-size: 15px;
+}
+
+.mv-amount {
+  font-weight: 800;
+  font-size: 16px;
+  color: #3b2726;
+  white-space: nowrap;
+}
+
+.mv-methods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-left: 48px;
+}
+
+.mv-method {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f8f1ef;
+  color: #6c4947;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mv-registered {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2f7a45;
+}
+
+.mv-empty {
+  text-align: center;
+  padding: 48px 24px;
+  background: #fff;
+  border: 1px solid #f0e6e2;
+  border-radius: 24px;
+}
+
+.mv-empty-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: #f4e9e5;
+  color: #6c4947;
+  font-size: 26px;
+}
+
+@keyframes done-rise {
+  from { transform: translateY(10px); opacity: 0; }
+}
+
+@media (min-width: 992px) {
+  .mv-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Inicio: hero + tiles on top, the two lists below; side by side on desktop */
+.dash-top {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dash-lists {
+  display: grid;
+  gap: 0 20px;
+}
+
+@media (min-width: 992px) {
+  .dash-top {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .dash-side .m-tiles {
+    flex: 1;
+  }
+
+  .dash-side .m-tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .dash-lists {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}

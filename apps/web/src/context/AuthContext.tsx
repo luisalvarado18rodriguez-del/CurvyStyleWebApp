@@ -98,6 +98,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    // A saved sales cart must not be left for whoever signs in next.
+    try {
+      Object.keys(sessionStorage)
+        .filter((key) => key.startsWith('curvystyle.cart.'))
+        .forEach((key) => sessionStorage.removeItem(key));
+    } catch {
+      // Storage unavailable: nothing was saved.
+    }
     clearSession();
     void logoutSession();
   };

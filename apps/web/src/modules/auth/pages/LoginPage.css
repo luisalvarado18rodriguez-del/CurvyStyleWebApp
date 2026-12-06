@@ -1,107 +1,129 @@
 .login-wrapper {
-  height: 100vh;
-  width: 100vw;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  --p: 0;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(420px, 1fr);
+  background: #fcf6f4;
+}
+
+/* ---------- Brand panel ---------- */
+.login-brand {
   position: relative;
   overflow: hidden;
-  background-color: #fcf6f4;
+  margin: 0;
+  /* Flush with the left and top/bottom edges; rounded only where it meets the form. */
+  border-radius: 0 32px 32px 0;
+  min-height: 100vh;
+  padding: 40px 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #f6ece8;
+  background:
+    radial-gradient(circle at 85% 15%, rgba(217, 197, 189, 0.22), transparent 45%),
+    radial-gradient(circle at 10% 90%, rgba(141, 110, 99, 0.35), transparent 50%),
+    linear-gradient(160deg, #5a3c3a 0%, #3b2726 100%);
 }
 
-.login-background {
+/* The store logo, in beige, as a translucent backdrop. */
+.brand-logo {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
   z-index: 0;
-}
-
-.blob {
-  position: absolute;
-  filter: blur(80px);
-  border-radius: 50%;
-  opacity: 0.6;
-  animation: blob-float 20s infinite alternate;
-}
-
-.blob-1 {
-  width: 500px;
-  height: 500px;
-  background-color: #E6D5CF;
-  top: -100px;
-  left: -100px;
-}
-
-.blob-2 {
-  width: 400px;
-  height: 400px;
-  background-color: #D9C5BD;
-  bottom: -50px;
-  right: -50px;
-  animation-delay: -5s;
-}
-
-.blob-3 {
-  width: 300px;
-  height: 300px;
-  background-color: #6C4947;
-  top: 50%;
+  width: min(62%, 54vh, 520px);
+  aspect-ratio: 910 / 1045;
   left: 50%;
-  transform: translate(-50%, -50%);
-  opacity: 0.2;
-  animation-delay: -10s;
+  top: 42%;
+  translate: -50% -50%;
+  color: #e8d5c8;
+  opacity: 0.42;
+  pointer-events: none;
+  animation: logo-in 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-@keyframes blob-float {
-  0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(50px, 50px) scale(1.1); }
+@keyframes logo-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+    filter: blur(8px);
+  }
 }
 
-.login-card {
-  width: 100%;
-  max-width: 440px;
-  z-index: 1;
-  padding: 24px;
-  border-radius: 24px !important;
-  box-shadow: 0 25px 50px -12px rgba(108, 73, 71, 0.15) !important;
+.brand-copy {
+  position: relative;
+  z-index: 2;
 }
 
-.login-header {
-  text-align: center;
+.brand-copy h2 {
+  font-size: clamp(30px, 3vw, 44px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  color: #fffaf8;
+  margin: 0 0 12px;
+}
+
+.brand-copy p {
+  margin: 0;
+  font-size: 16px;
+  color: rgba(246, 236, 232, 0.7);
+}
+
+.scroll-hint {
+  display: none;
+}
+
+/* ---------- Form side ---------- */
+.login-side {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  padding: 40px 24px 24px;
+  position: relative;
 }
 
-.logo-placeholder {
-  width: 60px;
-  height: 60px;
-  background: linear-gradient(135deg, #6C4947 0%, #8D6E63 100%);
-  color: white;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 16px;
-  font-weight: 900;
-  font-size: 24px;
-  margin-bottom: 8px;
-  box-shadow: 0 10px 20px rgba(108, 73, 71, 0.2);
+.login-form-box {
+  width: 100%;
+  max-width: 380px;
+}
+
+.login-title.ant-typography {
+  margin: 0 0 6px;
+  font-weight: 800;
+  font-size: 34px;
+  letter-spacing: -0.6px;
+  color: #3b2726;
+}
+
+.login-subtitle.ant-typography {
+  display: block;
+  color: #9a7f79;
+  font-size: 15px;
+  margin-bottom: 32px;
+}
+
+.login-form .ant-form-item-label label {
+  font-weight: 600;
+  color: #5a3c3a !important;
 }
 
 .premium-input {
-  border-radius: 12px !important;
-  padding: 12px !important;
-  background-color: rgba(255, 255, 255, 0.8) !important;
-  border: 1px solid #E6D5CF !important;
-  transition: all 0.3s ease !important;
+  border-radius: 14px !important;
+  padding: 11px 14px !important;
+  background-color: #fff !important;
+  border: 1px solid #e6d5cf !important;
 }
 
-.premium-input:hover, .premium-input:focus {
-  border-color: #6C4947 !important;
-  box-shadow: 0 0 0 2px rgba(108, 73, 71, 0.1) !important;
+.premium-input:hover,
+.premium-input:focus,
+.premium-input:focus-within {
+  border-color: #6c4947 !important;
+  box-shadow: 0 0 0 3px rgba(108, 73, 71, 0.1) !important;
+}
+
+.premium-input .anticon {
+  color: #b39a93;
+  margin-right: 4px;
 }
 
 .login-button {
@@ -109,26 +131,249 @@
   border-radius: 16px !important;
   font-weight: 700 !important;
   font-size: 16px !important;
-  background-color: #6C4947 !important;
-  border-color: #6C4947 !important;
-  box-shadow: 0 8px 16px rgba(108, 73, 71, 0.2) !important;
-  margin-top: 12px !important;
+  background-color: #3b2726 !important;
+  border-color: #3b2726 !important;
+  margin-top: 8px;
 }
 
 .login-button:hover {
-  background-color: #5D3F3D !important;
-  border-color: #5D3F3D !important;
-  transform: translateY(-2px);
-  box-shadow: 0 12px 20px rgba(108, 73, 71, 0.3) !important;
+  background-color: #5a3c3a !important;
+  border-color: #5a3c3a !important;
 }
 
-.login-footer {
+.login-help.ant-typography {
+  display: block;
+  margin-top: 20px;
+  font-size: 13px;
+  color: #9a7f79;
   text-align: center;
-  margin-top: 24px;
 }
 
-/* Ant Design Overrides to match theme */
-.ant-form-item-label label {
-  font-weight: 600;
-  color: #6C4947 !important;
+.login-footer.ant-typography {
+  position: absolute;
+  bottom: 20px;
+  font-size: 12px;
+  color: #b39a93;
+}
+
+.brand-spacer {
+  display: contents;
+}
+
+/* ---------- Phones: the banner opens at full height and, as the page
+   scrolls, shrinks to the top of the screen so banner and form share it.
+   --p (0..1) is the scroll progress, set from LoginPage.tsx. ---------- */
+@media (max-width: 900px) {
+  .login-wrapper {
+    --collapsed: 30svh;
+    display: block;
+    height: 100vh;
+    height: 100svh;
+    overflow-y: auto;
+    overscroll-behavior: none;
+  }
+
+  /* Keeps the full first screen in the page so the sticky banner can shrink
+     without moving what comes after it. */
+  .brand-spacer {
+    display: block;
+    height: 100vh;
+    height: 100svh;
+    /* Once the banner has shrunk, the spacer stops with only its last
+       --collapsed showing, so the banner stays on top while the form keeps
+       scrolling under it. */
+    position: sticky;
+    top: calc(var(--collapsed) - 100svh);
+    z-index: 3;
+  }
+
+  .login-brand {
+    --h: calc(100svh - var(--p) * (100svh - var(--collapsed)));
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0;
+    height: var(--h);
+    min-height: 0;
+    border-radius: 0 0 32px 32px;
+    padding: 20px 24px;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    box-shadow: 0 18px 40px -24px rgba(59, 39, 38, 0.6);
+  }
+
+  /* The logo follows the banner's height, so it is never cut off. */
+  .brand-logo {
+    position: relative;
+    left: auto;
+    top: auto;
+    translate: 0 calc((1 - var(--p)) * -9svh);
+    width: min(78vw, calc(var(--h) * 0.72), 440px);
+    opacity: 0.92;
+    animation: logo-in-mobile 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  @keyframes logo-in-mobile {
+    from {
+      opacity: 0;
+      scale: 0.85;
+      filter: blur(10px);
+    }
+  }
+
+  /* Headline and hint sit at the bottom of the open banner and fade as it
+     closes. */
+  .brand-copy {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 96px;
+    opacity: calc(1 - var(--p) * 2.5);
+    pointer-events: none;
+    animation: rise 0.9s 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .brand-copy h2 {
+    font-size: 26px;
+    letter-spacing: -0.4px;
+    margin-bottom: 8px;
+  }
+
+  .brand-copy h2 br {
+    display: none;
+  }
+
+  .brand-copy p {
+    font-size: 14px;
+  }
+
+  .scroll-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    translate: -50% 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: 0;
+    padding: 8px 16px;
+    color: rgba(246, 236, 232, 0.75);
+    font: inherit;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: calc(1 - var(--p) * 4);
+    animation: rise 0.8s 1.3s both;
+  }
+
+  .scroll-hint .anticon {
+    font-size: 16px;
+    animation: nudge 1.6s 2.1s ease-in-out infinite;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  @keyframes nudge {
+    50% { transform: translateY(6px); }
+  }
+
+  /* Short phones: keep the headline clear of the logo. */
+  @media (max-height: 700px) {
+    .brand-copy p {
+      display: none;
+    }
+
+    .brand-copy {
+      bottom: 84px;
+    }
+
+    /* Tighter form so it still fits under the shrunk banner. */
+    .login-side {
+      padding-top: 18px;
+    }
+
+    .login-title.ant-typography {
+      font-size: 24px;
+    }
+
+    .login-subtitle.ant-typography {
+      margin-bottom: 10px;
+    }
+
+    .login-form .ant-form-item {
+      margin-bottom: 10px;
+    }
+
+    .login-form .ant-form-item-label {
+      padding-bottom: 4px;
+    }
+
+    .premium-input {
+      padding: 8px 12px !important;
+    }
+
+    .login-button {
+      height: 48px !important;
+    }
+
+    .login-help.ant-typography {
+      font-size: 12px;
+      margin-top: 10px;
+    }
+
+    .login-footer.ant-typography {
+      display: none;
+    }
+  }
+
+  /* Starts right under the banner as it shrinks; tall enough that the
+     banner can always finish closing. */
+  .login-side {
+    min-height: calc(100svh - var(--collapsed));
+    padding-top: 24px;
+    justify-content: flex-start;
+    padding-left: 22px;
+    padding-right: 22px;
+    padding-bottom: 24px;
+  }
+
+  .login-title.ant-typography {
+    font-size: 28px;
+  }
+
+  .login-subtitle.ant-typography {
+    margin-bottom: 16px;
+  }
+
+  .login-form .ant-form-item {
+    margin-bottom: 16px;
+  }
+
+  .login-footer.ant-typography {
+    position: static;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+
+  .login-help.ant-typography {
+    margin-top: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-logo,
+  .brand-copy,
+  .scroll-hint,
+  .scroll-hint .anticon {
+    animation: none !important;
+  }
 }
