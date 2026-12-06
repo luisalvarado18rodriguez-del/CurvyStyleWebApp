@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "bun:test";
 import { eq } from "drizzle-orm";
 import { financeService } from "../../modules/finance/finance.service";
+import { salesService } from "../../modules/sales/sales.service";
 import * as schema from "../../db/schema";
 import {
   applySchema,
@@ -10,6 +11,7 @@ import {
   getDb,
   insertTestUser,
   insertTestSession,
+  insertTestVariant,
 } from "../helpers/db";
 
 beforeAll(async () => {
@@ -94,7 +96,23 @@ describe("financeService.closeSession", () => {
     const db = getDb();
     await expect(
       financeService.closeSession(db, { sessionId: 99999, actualBalance: 0 }),
-    ).rejects.toThrow("Sesión no encontrada");
+    ).rejects.toThrow("Sesión de caja no encontrada");
+  });
+
+  it("refuses to close a session twice", async () => {
+    const db = getDb();
+    const user = await insertTestUser();
+    const session = await insertTestSession(user.id, 100);
+    await financeService.closeSession(db, {
+      sessionId: session.id,
+      actualBalance: 100,
+    });
+    await expect(
+      financeService.closeSession(db, {
+        sessionId: session.id,
+        actualBalance: 0,
+      }),
+    ).rejects.toThrow("La caja ya está cerrada");
   });
 });
 
@@ -172,12 +190,26 @@ describe("financeService.addTransaction", () => {
         amount: 10,
         reason: "Test",
       }),
-    ).rejects.toThrow(`La sesión de caja con ID ${session.id} no está abierta`);
+    ).rejects.toThrow("La caja ya está cerrada");
+  });
+
+  it("refuses an egreso larger than the cash in the drawer", async () => {
+    const db = getDb();
+    const user = await insertTestUser();
+    const session = await insertTestSession(user.id, 100);
+    await expect(
+      financeService.addTransaction(db, {
+        sessionId: session.id,
+        type: "egreso",
+        amount: 150,
+        reason: "Retiro",
+      }),
+    ).rejects.toThrow("suficiente efectivo");
   });
 });
 
 describe("financeService.createReconciliation", () => {
-  it("creates a reconciliation and returns system totals of 0 when no sales exist", async () => {
+  it("compares the count against the drawer balance when no sales exist", async () => {
     const db = getDb();
     const user = await insertTestUser();
     const session = await insertTestSession(user.id, 100);
@@ -191,10 +223,11 @@ describe("financeService.createReconciliation", () => {
 
     expect(result.success).toBe(true);
     expect(result.reconciliationId).toBeGreaterThan(0);
-    expect(result.system.cash).toBe(0);
+    // The drawer should hold the S/ 100 float.
+    expect(result.system.cash).toBe(100);
     expect(result.system.yape).toBe(0);
     expect(result.counted.cash).toBe(80);
-    expect(result.difference.cash).toBe(80); // counted - system
+    expect(result.difference.cash).toBe(-20); // counted - system
   });
 
   it("throws when the session does not exist", async () => {
@@ -226,5 +259,64 @@ describe("financeService.getSessions", () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0].userName).toBe("Ana García");
     expect(sessions[0].openingBalance).toBe(200);
+  });
+});
+
+describe("cash count per session (B3/B4)", () => {
+  async function sell(userId: number, variantId: number, kind: string) {
+    const methods = await salesService.getPaymentMethods(getDb());
+    const method = methods.find((m) => m.kind === kind)!;
+    return salesService.processSale(getDb(), {
+      userId,
+      items: [{ variantId, quantity: 1 }],
+      payments: [{ methodId: method.id, amount: 50, reference: "OP-1" }],
+    });
+  }
+
+  it("only counts the session's own sales, grouped by payment kind", async () => {
+    const db = getDb();
+    const ana = await insertTestUser({ email: "ana@x.com", role: "seller" });
+    const eva = await insertTestUser({ email: "eva@x.com", role: "seller" });
+    const anaSession = await insertTestSession(ana.id, 100);
+    await insertTestSession(eva.id, 100);
+    const { variant } = await insertTestVariant(10);
+    await sell(ana.id, variant.id, "cash");
+    await sell(ana.id, variant.id, "yape");
+    await sell(eva.id, variant.id, "cash");
+    await sell(eva.id, variant.id, "card");
+    // Renaming a method must not break the count.
+    await db
+      .update(schema.salesPaymentMethods)
+      .set({ name: "Yape" })
+      .where(eq(schema.salesPaymentMethods.kind, "yape"));
+
+    const result = await financeService.createReconciliation(db, {
+      sessionId: anaSession.id,
+      countedCash: 150,
+      countedYape: 50,
+      countedCard: 0,
+    });
+    expect(result.system).toEqual({ cash: 150, yape: 50, card: 0 });
+    expect(result.difference).toEqual({ cash: 0, yape: 0, card: 0 });
+  });
+
+  it("reports the session detail with sales totals and movements", async () => {
+    const db = getDb();
+    const ana = await insertTestUser({ role: "seller" });
+    const session = await insertTestSession(ana.id, 100);
+    const { variant } = await insertTestVariant(10);
+    await sell(ana.id, variant.id, "cash");
+    await financeService.addTransaction(db, {
+      sessionId: session.id,
+      type: "egreso",
+      amount: 20,
+      reason: "Taxi",
+    });
+    const detail = await financeService.getSessionDetail(db, session.id);
+    expect(detail.session.expectedBalance).toBe(130);
+    expect(detail.sales).toEqual({ count: 1, total: 50 });
+    expect(detail.totals.cash).toBe(50);
+    expect(detail.transactions).toHaveLength(1);
+    expect(detail.lastCount).toBeNull();
   });
 });

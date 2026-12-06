@@ -10,6 +10,8 @@ import * as schema from "../../db/schema";
 
 const testSchema = `test_${randomUUID().replaceAll("-", "")}`;
 const tableNames = [
+  "audit_log",
+  "inventory_stock_reports",
   "finance_reconciliations",
   "finance_cash_transactions",
   "finance_cash_sessions",
@@ -69,9 +71,9 @@ export async function applySeed(): Promise<void> {
   await database
     .insert(schema.salesPaymentMethods)
     .values([
-      { name: "Efectivo", requiresReference: false },
-      { name: "Yape/Plin", requiresReference: true },
-      { name: "POS Niubiz", requiresReference: true },
+      { name: "Efectivo", requiresReference: false, kind: "cash" },
+      { name: "Yape/Plin", requiresReference: true, kind: "yape" },
+      { name: "POS Niubiz", requiresReference: true, kind: "card" },
     ])
     .onConflictDoNothing({ target: schema.salesPaymentMethods.name });
 }

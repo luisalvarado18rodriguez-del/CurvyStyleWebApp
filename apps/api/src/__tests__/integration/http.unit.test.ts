@@ -151,7 +151,10 @@ describe("HTTP without external services", () => {
 
   it("uploads and serves a file through the injected storage", async () => {
     const form = new FormData();
-    form.set("file", new File(["abc"], "photo.png", { type: "image/png" }));
+    const png = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    form.set("file", new File([png], "photo.png", { type: "image/png" }));
     const upload = await request("/inventory/upload-image", {
       method: "POST",
       headers: await bearer("admin"),
@@ -164,11 +167,22 @@ describe("HTTP without external services", () => {
     expect(file.status).toBe(200);
     expect(file.headers.get("Content-Type")).toBe("image/png");
     expect(file.headers.get("Cache-Control")).toBe("public, max-age=31536000");
-    expect(await file.text()).toBe("abc");
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(png);
+    expect(file.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect((await request("/files/missing")).status).toBe(404);
   });
 
-  it("formats unhandled service errors as JSON with status 500", async () => {
+  it("downloads, never renders, stored objects that are not images", async () => {
+    files.set("old/page.html", {
+      body: new TextEncoder().encode("<script>x</script>"),
+      contentType: "text/html",
+    });
+    const file = await request("/files/old/page.html");
+    expect(file.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(file.headers.get("Content-Disposition")).toBe("attachment");
+  });
+
+  it("hides internal error details behind a generic 500 with an error id", async () => {
     const brokenDatabase = {
       select: () => {
         throw new Error("Fallo de prueba");
@@ -181,6 +195,9 @@ describe("HTTP without external services", () => {
       }),
     );
     expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: "Fallo de prueba" });
+    const body = (await response.json()) as Record<string, string>;
+    expect(body.message).toBe("Error interno del servidor");
+    expect(body.errorId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.stringify(body)).not.toContain("Fallo de prueba");
   });
 });

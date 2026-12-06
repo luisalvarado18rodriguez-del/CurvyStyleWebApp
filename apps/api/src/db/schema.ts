@@ -9,6 +9,8 @@ import {
   index,
   uniqueIndex,
   check,
+  jsonb,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -102,10 +104,16 @@ export const inventoryProductVariants = pgTable(
     price: money("price").notNull().default(0),
     cost: money("cost").notNull().default(0),
     stock: integer("stock").notNull().default(0),
+    // Variants removed from a product are deactivated, not deleted, because
+    // past sales and movements still point at them.
+    active: boolean("active").notNull().default(true),
     createdAt: dateTime("created_at").notNull().defaultNow(),
     updatedAt: dateTime("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("idx_variants_product").on(table.productId)],
+  (table) => [
+    index("idx_variants_product").on(table.productId),
+    check("inventory_variants_stock_check", sql`${table.stock} >= 0`),
+  ],
 );
 
 export const inventoryAdjustments = pgTable("inventory_adjustments", {
@@ -137,6 +145,43 @@ export const inventoryStockMovements = pgTable(
   (table) => [index("idx_movements_variant").on(table.variantId)],
 );
 
+// A seller's count that differs from the system; stock only changes when an
+// admin approves it.
+export const inventoryStockReports = pgTable(
+  "inventory_stock_reports",
+  {
+    id: serial("id").primaryKey(),
+    variantId: integer("variant_id")
+      .notNull()
+      .references(() => inventoryProductVariants.id),
+    reportedBy: integer("reported_by")
+      .notNull()
+      .references(() => coreUsers.id),
+    systemStock: integer("system_stock").notNull(),
+    countedStock: integer("counted_stock").notNull(),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    status: text("status", { enum: ["pending", "approved", "rejected"] })
+      .notNull()
+      .default("pending"),
+    reviewedBy: integer("reviewed_by").references(() => coreUsers.id),
+    reviewedAt: dateTime("reviewed_at"),
+    reviewNote: text("review_note"),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_stock_reports_status").on(table.status),
+    check(
+      "inventory_stock_reports_status_check",
+      sql`${table.status} IN ('pending', 'approved', 'rejected')`,
+    ),
+    check(
+      "inventory_stock_reports_counted_check",
+      sql`${table.countedStock} >= 0`,
+    ),
+  ],
+);
+
 // ─── SALES ────────────────────────────────────────────────────────────────────
 
 export const salesPaymentMethods = pgTable(
@@ -145,9 +190,19 @@ export const salesPaymentMethods = pgTable(
     id: serial("id").primaryKey(),
     name: text("name").notNull(),
     requiresReference: boolean("requires_reference").notNull().default(false),
+    // What the cash count groups by; renaming a method no longer breaks it.
+    kind: text("kind", { enum: ["cash", "yape", "card", "other"] })
+      .notNull()
+      .default("other"),
     isActive: boolean("is_active").notNull().default(true),
   },
-  (table) => [uniqueIndex("sales_payment_methods_name_unique").on(table.name)],
+  (table) => [
+    uniqueIndex("sales_payment_methods_name_unique").on(table.name),
+    check(
+      "sales_payment_methods_kind_check",
+      sql`${table.kind} IN ('cash', 'yape', 'card', 'other')`,
+    ),
+  ],
 );
 
 export const salesOrders = pgTable(
@@ -155,6 +210,9 @@ export const salesOrders = pgTable(
   {
     id: serial("id").primaryKey(),
     userId: integer("user_id").references(() => coreUsers.id),
+    cashSessionId: integer("cash_session_id").references(
+      (): AnyPgColumn => financeCashSessions.id,
+    ),
     status: text("status").notNull().default("COMPLETED"),
     subtotal: money("subtotal").notNull().default(0),
     discount: money("discount").notNull().default(0),
@@ -162,7 +220,10 @@ export const salesOrders = pgTable(
     notes: text("notes"),
     createdAt: dateTime("created_at").notNull().defaultNow(),
   },
-  (table) => [index("idx_orders_user").on(table.userId)],
+  (table) => [
+    index("idx_orders_user").on(table.userId),
+    index("idx_orders_cash_session").on(table.cashSessionId),
+  ],
 );
 
 export const salesOrderItems = pgTable("sales_order_items", {
@@ -212,7 +273,12 @@ export const financeCashSessions = pgTable(
     status: text("status").notNull().default("open"),
     notes: text("notes"),
   },
-  (table) => [index("idx_sessions_user").on(table.userId)],
+  (table) => [
+    index("idx_sessions_user").on(table.userId),
+    uniqueIndex("finance_cash_sessions_one_open")
+      .on(table.userId)
+      .where(sql`status = 'open'`),
+  ],
 );
 
 export const financeCashTransactions = pgTable("finance_cash_transactions", {
@@ -240,3 +306,25 @@ export const financeReconciliations = pgTable("finance_reconciliations", {
   observation: text("observation"),
   createdAt: dateTime("created_at").notNull().defaultNow(),
 });
+
+// ─── AUDIT ────────────────────────────────────────────────────────────────────
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: serial("id").primaryKey(),
+    actorId: integer("actor_id").references(() => coreUsers.id, {
+      onDelete: "set null",
+    }),
+    action: text("action").notNull(),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id"),
+    data: jsonb("data"),
+    ip: text("ip"),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_audit_created").on(table.createdAt),
+    index("idx_audit_action").on(table.action),
+  ],
+);

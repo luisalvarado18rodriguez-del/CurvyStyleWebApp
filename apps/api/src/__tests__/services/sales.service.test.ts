@@ -8,6 +8,7 @@ import {
   clearData,
   disposeTestDb,
   getDb,
+  insertTestSession,
   insertTestUser,
   insertTestVariant,
 } from "../helpers/db";
@@ -24,12 +25,40 @@ afterEach(async () => {
 
 afterAll(disposeTestDb, 30000);
 
+async function methodsByKind() {
+  const methods = await salesService.getPaymentMethods(getDb());
+  const byKind = (kind: string) => methods.find((m) => m.kind === kind)!;
+  return { cash: byKind("cash"), yape: byKind("yape"), card: byKind("card") };
+}
+
+// A seller with an open cash session and one variant priced at S/ 50.
+async function seller(stock = 10, openingBalance = 100) {
+  const user = await insertTestUser({ role: "seller" });
+  const session = await insertTestSession(user.id, openingBalance);
+  const { product, variant } = await insertTestVariant(stock);
+  return { user, session, product, variant, ...(await methodsByKind()) };
+}
+
+async function stockOf(variantId: number) {
+  const [row] = await getDb()
+    .select({ stock: schema.inventoryProductVariants.stock })
+    .from(schema.inventoryProductVariants)
+    .where(eq(schema.inventoryProductVariants.id, variantId));
+  return row.stock;
+}
+
+async function expectedBalanceOf(sessionId: number) {
+  const [row] = await getDb()
+    .select({ expected: schema.financeCashSessions.expectedBalance })
+    .from(schema.financeCashSessions)
+    .where(eq(schema.financeCashSessions.id, sessionId));
+  return row.expected;
+}
+
 describe("salesService.getPaymentMethods", () => {
-  it("returns all active payment methods in order", async () => {
-    const db = getDb();
-    const methods = await salesService.getPaymentMethods(db);
-    expect(methods.length).toBe(3);
-    expect(methods.every((m) => m.id && m.name)).toBe(true);
+  it("returns all active payment methods in order, with their kind", async () => {
+    const methods = await salesService.getPaymentMethods(getDb());
+    expect(methods.map((m) => m.kind)).toEqual(["cash", "yape", "card"]);
   });
 
   it("excludes inactive payment methods", async () => {
@@ -43,119 +72,189 @@ describe("salesService.getPaymentMethods", () => {
 });
 
 describe("salesService.processSale", () => {
-  it("creates an order and returns success with orderId", async () => {
-    const db = getDb();
-    const user = await insertTestUser();
-    const { variant } = await insertTestVariant(10);
-    const [method] = await salesService.getPaymentMethods(db);
-
-    const result = await salesService.processSale(db, {
+  it("prices the sale from the database and links it to the open cash session", async () => {
+    const { user, session, variant, cash } = await seller();
+    const result = await salesService.processSale(getDb(), {
       userId: user.id,
-      subtotal: 50,
-      discount: 0,
-      total: 50,
-      items: [
-        { variantId: variant.id, quantity: 1, unitPrice: 50, totalPrice: 50 },
-      ],
-      payments: [{ methodId: method.id, amount: 50 }],
+      items: [{ variantId: variant.id, quantity: 2 }],
+      payments: [{ methodId: cash.id, amount: 100 }],
     });
-
-    expect(result.success).toBe(true);
-    expect(result.orderId).toBeGreaterThan(0);
+    expect(result).toMatchObject({ success: true, total: 100, subtotal: 100 });
+    const [order] = await getDb()
+      .select()
+      .from(schema.salesOrders)
+      .where(eq(schema.salesOrders.id, result.orderId));
+    expect(order.cashSessionId).toBe(session.id);
+    const [item] = await getDb()
+      .select()
+      .from(schema.salesOrderItems)
+      .where(eq(schema.salesOrderItems.orderId, result.orderId));
+    expect(item).toMatchObject({ unitPrice: 50, totalPrice: 100 });
   });
 
-  it("decrements variant stock by the quantity sold", async () => {
-    const db = getDb();
-    const user = await insertTestUser();
-    const { variant } = await insertTestVariant(10);
-    const [method] = await salesService.getPaymentMethods(db);
-
-    await salesService.processSale(db, {
+  it("ignores prices and totals sent by the client", async () => {
+    const { user, variant, cash } = await seller();
+    const tampered = {
       userId: user.id,
-      subtotal: 150,
-      discount: 0,
-      total: 150,
-      items: [
-        { variantId: variant.id, quantity: 3, unitPrice: 50, totalPrice: 150 },
-      ],
-      payments: [{ methodId: method.id, amount: 150 }],
-    });
-
-    const [updated] = await db
-      .select({ stock: schema.inventoryProductVariants.stock })
-      .from(schema.inventoryProductVariants)
-      .where(eq(schema.inventoryProductVariants.id, variant.id));
-    expect(updated.stock).toBe(7);
+      items: [{ variantId: variant.id, quantity: 1, unitPrice: 1 }],
+      payments: [{ methodId: cash.id, amount: 1 }],
+      total: 1,
+    };
+    await expect(salesService.processSale(getDb(), tampered)).rejects.toThrow(
+      "el total es S/ 50.00",
+    );
+    expect(await stockOf(variant.id)).toBe(10);
   });
 
-  it("inserts a SALE stock movement with negative quantity", async () => {
-    const db = getDb();
-    const user = await insertTestUser();
-    const { variant } = await insertTestVariant(10);
-    const [method] = await salesService.getPaymentMethods(db);
-
-    const result = await salesService.processSale(db, {
+  it("decrements stock and writes a SALE movement per item", async () => {
+    const { user, variant, cash } = await seller();
+    const result = await salesService.processSale(getDb(), {
       userId: user.id,
-      subtotal: 100,
-      discount: 0,
-      total: 100,
       items: [
-        { variantId: variant.id, quantity: 2, unitPrice: 50, totalPrice: 100 },
+        { variantId: variant.id, quantity: 1 },
+        { variantId: variant.id, quantity: 2 },
       ],
-      payments: [{ methodId: method.id, amount: 100 }],
+      payments: [{ methodId: cash.id, amount: 150 }],
     });
-
-    const movements = await db
+    expect(await stockOf(variant.id)).toBe(7);
+    const movements = await getDb()
       .select()
       .from(schema.inventoryStockMovements)
-      .where(eq(schema.inventoryStockMovements.referenceId, result.orderId!));
+      .where(eq(schema.inventoryStockMovements.referenceId, result.orderId));
     expect(movements).toHaveLength(1);
-    expect(movements[0].type).toBe("SALE");
-    expect(movements[0].quantity).toBe(-2);
+    expect(movements[0]).toMatchObject({ type: "SALE", quantity: -3 });
   });
 
-  it("creates a payment record linked to the order", async () => {
-    const db = getDb();
-    const user = await insertTestUser();
-    const { variant } = await insertTestVariant(10);
-    const [method] = await salesService.getPaymentMethods(db);
-
-    const result = await salesService.processSale(db, {
+  it("adds only cash payments to the session's expected balance", async () => {
+    const { user, session, variant, cash, yape } = await seller(10, 100);
+    await salesService.processSale(getDb(), {
       userId: user.id,
-      subtotal: 50,
-      discount: 0,
-      total: 50,
-      items: [
-        { variantId: variant.id, quantity: 1, unitPrice: 50, totalPrice: 50 },
+      items: [{ variantId: variant.id, quantity: 2 }],
+      payments: [
+        { methodId: cash.id, amount: 30 },
+        { methodId: yape.id, amount: 70, reference: "OP-123" },
       ],
-      payments: [{ methodId: method.id, amount: 50, reference: "REF-001" }],
     });
-
-    const payments = await db
-      .select()
-      .from(schema.salesPayments)
-      .where(eq(schema.salesPayments.orderId, result.orderId!));
-    expect(payments).toHaveLength(1);
-    expect(payments[0].amount).toBe(50);
-    expect(payments[0].reference).toBe("REF-001");
+    expect(await expectedBalanceOf(session.id)).toBe(130);
   });
 
-  it("returns success:false when the variantId does not exist", async () => {
-    const db = getDb();
-    const user = await insertTestUser();
-    const [method] = await salesService.getPaymentMethods(db);
-
-    const result = await salesService.processSale(db, {
+  it("applies a discount up to the subtotal", async () => {
+    const { user, variant, card } = await seller();
+    const result = await salesService.processSale(getDb(), {
       userId: user.id,
-      subtotal: 50,
-      discount: 0,
-      total: 50,
-      items: [{ variantId: 99999, quantity: 1, unitPrice: 50, totalPrice: 50 }],
-      payments: [{ methodId: method.id, amount: 50 }],
+      items: [{ variantId: variant.id, quantity: 1 }],
+      payments: [{ methodId: card.id, amount: 45, reference: "V-1" }],
+      discount: 5,
     });
+    expect(result).toMatchObject({ subtotal: 50, discount: 5, total: 45 });
+    await expect(
+      salesService.processSale(getDb(), {
+        userId: user.id,
+        items: [{ variantId: variant.id, quantity: 1 }],
+        payments: [{ methodId: card.id, amount: 1, reference: "V-2" }],
+        discount: 60,
+      }),
+    ).rejects.toThrow("descuento");
+  });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBeDefined();
-    expect(await db.select().from(schema.salesOrders)).toHaveLength(0);
+  it("rejects a sale without an open cash session", async () => {
+    const user = await insertTestUser({ role: "seller" });
+    const { variant } = await insertTestVariant(10);
+    const { cash } = await methodsByKind();
+    await expect(
+      salesService.processSale(getDb(), {
+        userId: user.id,
+        items: [{ variantId: variant.id, quantity: 1 }],
+        payments: [{ methodId: cash.id, amount: 50 }],
+      }),
+    ).rejects.toThrow("Abre tu caja");
+    expect(await stockOf(variant.id)).toBe(10);
+  });
+
+  it("rejects more units than in stock and writes nothing", async () => {
+    const { user, session, variant, cash } = await seller(1);
+    await expect(
+      salesService.processSale(getDb(), {
+        userId: user.id,
+        items: [{ variantId: variant.id, quantity: 3 }],
+        payments: [{ methodId: cash.id, amount: 150 }],
+      }),
+    ).rejects.toThrow("Stock insuficiente");
+    expect(await stockOf(variant.id)).toBe(1);
+    expect(await getDb().select().from(schema.salesOrders)).toHaveLength(0);
+    expect(await expectedBalanceOf(session.id)).toBe(100);
+  });
+
+  it("rejects zero or negative quantities", async () => {
+    const { user, variant, cash } = await seller();
+    for (const quantity of [0, -5, 1.5])
+      await expect(
+        salesService.processSale(getDb(), {
+          userId: user.id,
+          items: [{ variantId: variant.id, quantity }],
+          payments: [{ methodId: cash.id, amount: 50 }],
+        }),
+      ).rejects.toThrow("entero mayor a 0");
+    expect(await stockOf(variant.id)).toBe(10);
+  });
+
+  it("rejects payments that do not add up to the total", async () => {
+    const { user, variant, cash } = await seller();
+    await expect(
+      salesService.processSale(getDb(), {
+        userId: user.id,
+        items: [{ variantId: variant.id, quantity: 1 }],
+        payments: [{ methodId: cash.id, amount: 60 }],
+      }),
+    ).rejects.toThrow("Los pagos suman S/ 60.00");
+    expect(await stockOf(variant.id)).toBe(10);
+  });
+
+  it("requires a reference for methods that need one", async () => {
+    const { user, variant, yape } = await seller();
+    await expect(
+      salesService.processSale(getDb(), {
+        userId: user.id,
+        items: [{ variantId: variant.id, quantity: 1 }],
+        payments: [{ methodId: yape.id, amount: 50, reference: "  " }],
+      }),
+    ).rejects.toThrow("número de operación");
+  });
+
+  it("rejects unknown, inactive or deleted products", async () => {
+    const { user, product, variant, cash } = await seller();
+    const sell = (variantId: number) =>
+      salesService.processSale(getDb(), {
+        userId: user.id,
+        items: [{ variantId, quantity: 1 }],
+        payments: [{ methodId: cash.id, amount: 50 }],
+      });
+    await expect(sell(99999)).rejects.toThrow("no disponible");
+    await getDb()
+      .update(schema.inventoryProducts)
+      .set({ deletedAt: new Date() })
+      .where(eq(schema.inventoryProducts.id, product.id));
+    await expect(sell(variant.id)).rejects.toThrow("no disponible");
+    expect(await getDb().select().from(schema.salesOrders)).toHaveLength(0);
+  });
+
+  it("sells the last unit only once under concurrency", async () => {
+    const { user, variant, cash } = await seller(1);
+    const other = await insertTestUser({
+      email: "otra@curvystyle.com",
+      role: "seller",
+    });
+    await insertTestSession(other.id, 0);
+    const results = await Promise.allSettled(
+      [user.id, other.id].map((userId) =>
+        salesService.processSale(getDb(), {
+          userId,
+          items: [{ variantId: variant.id, quantity: 1 }],
+          payments: [{ methodId: cash.id, amount: 50 }],
+        }),
+      ),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await stockOf(variant.id)).toBe(0);
   });
 });

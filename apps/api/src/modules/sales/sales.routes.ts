@@ -1,9 +1,28 @@
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import type { AuthGuard } from "../../core/auth.guard";
 import { db, type DB } from "../../db/connection";
 import { salesService } from "./sales.service";
 
-type SaleInput = Parameters<typeof salesService.processSale>[1];
+// Only ids and quantities are accepted for items; the server prices them.
+export const saleBody = t.Object({
+  items: t.Array(
+    t.Object({
+      variantId: t.Integer({ minimum: 1 }),
+      quantity: t.Integer({ minimum: 1, maximum: 1000 }),
+    }),
+    { minItems: 1, maxItems: 200 },
+  ),
+  payments: t.Array(
+    t.Object({
+      methodId: t.Integer({ minimum: 1 }),
+      amount: t.Number({ exclusiveMinimum: 0, maximum: 1_000_000 }),
+      reference: t.Optional(t.String({ maxLength: 64 })),
+    }),
+    { minItems: 1, maxItems: 10 },
+  ),
+  discount: t.Optional(t.Number({ minimum: 0, maximum: 1_000_000 })),
+  notes: t.Optional(t.String({ maxLength: 500 })),
+});
 
 export function createSalesRoutes(guard: AuthGuard, database: DB = db) {
   return new Elysia({ prefix: "/sales" })
@@ -12,12 +31,14 @@ export function createSalesRoutes(guard: AuthGuard, database: DB = db) {
       app
         .get("/payment-methods", () => salesService.getPaymentMethods(database))
         // The author always comes from the token, never from the body.
-        .post("/", async ({ body, status, authUser }) => {
-          const result = await salesService.processSale(database, {
-            ...(body as SaleInput),
-            userId: Number(authUser.id),
-          });
-          return result.success ? result : status(500, result);
-        }),
+        .post(
+          "/",
+          ({ body, authUser }) =>
+            salesService.processSale(database, {
+              ...body,
+              userId: Number(authUser.id),
+            }),
+          { body: saleBody },
+        ),
     );
 }

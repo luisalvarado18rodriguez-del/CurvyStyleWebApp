@@ -4,7 +4,10 @@ import { purgeExpiredSessions } from "./core/session";
 import { closeDb, db } from "./db/connection";
 import { app } from "./index";
 
-app.listen(configServer.server.port);
+app.listen({
+  port: configServer.server.port,
+  maxRequestBodySize: configServer.server.maxBodyBytes,
+});
 console.log(`Curvystyle API listening on port ${configServer.server.port}`);
 
 const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;

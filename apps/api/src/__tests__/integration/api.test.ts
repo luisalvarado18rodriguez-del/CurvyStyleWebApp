@@ -48,6 +48,10 @@ const jsonRequest = (
     body: JSON.stringify(body),
   });
 const memoryCache = new InMemoryCache();
+// The 8-byte PNG signature plus a little payload.
+const PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3,
+]);
 const bearer = (role: "admin" | "seller") => cachedBearer(memoryCache, role);
 const protectedGet = async (path: string) =>
   request(path, { headers: await bearer("admin") });
@@ -296,6 +300,7 @@ describe("inventory routes", () => {
   });
 
   it("creates a product with variants", async () => {
+    await insertTestUser();
     const response = await protectedJson("/inventory", "POST", {
       name: "Camiseta Nueva",
       variants: [
@@ -381,7 +386,7 @@ describe("inventory routes", () => {
     const form = new FormData();
     form.set(
       "file",
-      new File([new Uint8Array([1, 2, 3])], "sample.png", {
+      new File([PNG_BYTES], "sample.png", {
         type: "image/png",
       }),
     );
@@ -397,10 +402,123 @@ describe("inventory routes", () => {
     expect(file.status).toBe(200);
     expect(file.headers.get("Content-Type")).toBe("image/png");
     expect(file.headers.get("Cache-Control")).toBe("public, max-age=31536000");
-    expect(new Uint8Array(await file.arrayBuffer())).toEqual(
-      new Uint8Array([1, 2, 3]),
-    );
+    expect(file.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(PNG_BYTES);
     expect((await request("/files/missing")).status).toBe(404);
+  });
+});
+
+describe("inventory permissions and reports", () => {
+  const sellerHeaders = async (id: number) =>
+    cachedBearer(memoryCache, "seller", { id });
+
+  it("rejects every inventory write from a seller", async () => {
+    const seller = await insertTestUser({ role: "seller" });
+    const { product, variant } = await insertTestVariant(5);
+    const headers = await sellerHeaders(seller.id);
+    const attempts: [string, string, unknown][] = [
+      ["/inventory", "POST", { name: "X" }],
+      [`/inventory/${product.id}`, "PUT", { name: "X" }],
+      [
+        "/inventory/adjust-stock",
+        "POST",
+        { variantId: variant.id, quantityChange: -2 },
+      ],
+      ["/inventory/reports/1", "PATCH", { action: "approve" }],
+    ];
+    for (const [path, method, body] of attempts)
+      expect((await jsonRequest(path, method, body, headers)).status).toBe(403);
+    const deletion = await request(`/inventory/${product.id}`, {
+      method: "DELETE",
+      headers,
+    });
+    expect(deletion.status).toBe(403);
+    const form = new FormData();
+    form.set("file", new File([PNG_BYTES], "a.png"));
+    const upload = await request("/inventory/upload-image", {
+      method: "POST",
+      headers,
+      body: form,
+    });
+    expect(upload.status).toBe(403);
+    const [row] = await getDb()
+      .select({ stock: schema.inventoryProductVariants.stock })
+      .from(schema.inventoryProductVariants)
+      .where(eq(schema.inventoryProductVariants.id, variant.id));
+    expect(row.stock).toBe(5);
+  });
+
+  it("lets a seller report a difference that an admin approves", async () => {
+    const admin = await insertTestUser();
+    const seller = await insertTestUser({
+      email: "ana@curvystyle.com",
+      role: "seller",
+    });
+    const { variant } = await insertTestVariant(3);
+    const created = await jsonRequest(
+      "/inventory/reports",
+      "POST",
+      { variantId: variant.id, countedStock: 2, reason: "No la encuentro" },
+      await sellerHeaders(seller.id),
+    );
+    expect(created.status).toBe(200);
+    const { id } = (await created.json()) as { id: number };
+    const mine = await request("/inventory/reports", {
+      headers: await sellerHeaders(seller.id),
+    });
+    expect(((await mine.json()) as unknown[]).length).toBe(1);
+    const otherSeller = await request("/inventory/reports", {
+      headers: await sellerHeaders(admin.id + 100),
+    });
+    expect(await otherSeller.json()).toEqual([]);
+    const approved = await jsonAs(
+      admin.id,
+      `/inventory/reports/${id}`,
+      "PATCH",
+      {
+        action: "approve",
+      },
+    );
+    expect(approved.status).toBe(200);
+    expect(((await approved.json()) as { newStock: number }).newStock).toBe(2);
+  });
+
+  it("only accepts real JPG, PNG or WEBP images up to 2 MB", async () => {
+    const upload = async (file: File) => {
+      const form = new FormData();
+      form.set("file", file);
+      return request("/inventory/upload-image", {
+        method: "POST",
+        headers: await bearer("admin"),
+        body: form,
+      });
+    };
+    const html = await upload(
+      new File(["<script>alert(1)</script>"], "x.png", { type: "image/png" }),
+    );
+    expect(html.status).toBe(400);
+    const big = new Uint8Array(2 * 1024 * 1024 + 1);
+    big.set(PNG_BYTES);
+    expect((await upload(new File([big], "big.png"))).status).toBe(413);
+    const renamed = await upload(
+      new File([PNG_BYTES], "x.html", { type: "text/html" }),
+    );
+    expect(renamed.status).toBe(200);
+    const { imageUrl } = (await renamed.json()) as { imageUrl: string };
+    expect(imageUrl).toMatch(/\.png$/);
+  });
+
+  it("answers 413 when the body is larger than 5 MB", async () => {
+    const response = await request("/sales", {
+      method: "POST",
+      headers: {
+        ...(await bearer("admin")),
+        "Content-Type": "application/json",
+        "Content-Length": String(6 * 1024 * 1024),
+      },
+      body: "{}",
+    });
+    expect(response.status).toBe(413);
   });
 });
 
@@ -415,58 +533,71 @@ describe("sales routes", () => {
     expect(methods[0]).toHaveProperty("name");
   });
 
-  it("processes a sale and returns its order ID", async () => {
+  it("processes a sale priced by the server and returns its order ID", async () => {
     const user = await insertTestUser();
+    await insertTestSession(user.id, 0);
     const { variant } = await insertTestVariant(10);
     const [method] = await salesService.getPaymentMethods(getDb());
     const response = await protectedJson("/sales", "POST", {
-      userId: user.id,
-      subtotal: 50,
-      discount: 0,
-      total: 50,
-      items: [
-        { variantId: variant.id, quantity: 1, unitPrice: 50, totalPrice: 50 },
-      ],
+      // Extra fields an older client still sends are ignored.
+      subtotal: 1,
+      total: 1,
+      items: [{ variantId: variant.id, quantity: 1, unitPrice: 1 }],
       payments: [{ methodId: method.id, amount: 50 }],
     });
     expect(response.status).toBe(200);
     const data = (await response.json()) as {
       success: boolean;
       orderId: number;
+      total: number;
     };
     expect(data.success).toBe(true);
     expect(data.orderId).toBeGreaterThan(0);
+    expect(data.total).toBe(50);
   });
 
-  it("returns 500 with success false for an invalid variant", async () => {
+  it("answers business errors with a readable 4xx and writes nothing", async () => {
     const user = await insertTestUser();
+    const { variant } = await insertTestVariant(1);
     const [method] = await salesService.getPaymentMethods(getDb());
-    const response = await protectedJson("/sales", "POST", {
-      userId: user.id,
-      subtotal: 50,
-      discount: 0,
-      total: 50,
-      items: [{ variantId: 99999, quantity: 1, unitPrice: 50, totalPrice: 50 }],
+    const sale = (quantity: number, amount: number) =>
+      protectedJson("/sales", "POST", {
+        items: [{ variantId: variant.id, quantity }],
+        payments: [{ methodId: method.id, amount }],
+      });
+
+    const noCash = await sale(1, 50);
+    expect(noCash.status).toBe(409);
+    expect(((await noCash.json()) as { message: string }).message).toContain(
+      "Abre tu caja",
+    );
+
+    await insertTestSession(user.id, 0);
+    const negative = await sale(-5, 50);
+    expect(negative.status).toBe(400);
+    expect(((await negative.json()) as { message: string }).message).toContain(
+      "quantity",
+    );
+    expect((await sale(3, 150)).status).toBe(409);
+    expect((await sale(1, 10)).status).toBe(400);
+    expect(await getDb().select().from(schema.salesOrders)).toHaveLength(0);
+    const unknown = await protectedJson("/sales", "POST", {
+      items: [{ variantId: 99999, quantity: 1 }],
       payments: [{ methodId: method.id, amount: 50 }],
     });
-    expect(response.status).toBe(500);
-    const data = (await response.json()) as { success: boolean };
-    expect(data.success).toBe(false);
+    expect(unknown.status).toBe(404);
   });
 
   it("records the sale under the token's user, ignoring userId in the body", async () => {
     const author = await insertTestUser();
     const other = await insertTestUser({ email: "otra@curvystyle.com" });
+    await insertTestSession(author.id, 0);
+    await insertTestSession(other.id, 0);
     const { variant } = await insertTestVariant(10);
     const [method] = await salesService.getPaymentMethods(getDb());
     const response = await jsonAs(author.id, "/sales", "POST", {
       userId: other.id,
-      subtotal: 50,
-      discount: 0,
-      total: 50,
-      items: [
-        { variantId: variant.id, quantity: 1, unitPrice: 50, totalPrice: 50 },
-      ],
+      items: [{ variantId: variant.id, quantity: 1 }],
       payments: [{ methodId: method.id, amount: 50 }],
     });
     expect(response.status).toBe(200);
@@ -524,9 +655,9 @@ describe("finance routes", () => {
       userId: user.id,
       openingBalance: 50,
     });
-    expect(duplicate.status).toBe(400);
-    expect((await duplicate.json()) as { error: string }).toHaveProperty(
-      "error",
+    expect(duplicate.status).toBe(409);
+    expect((await duplicate.json()) as { message: string }).toHaveProperty(
+      "message",
     );
   });
 
@@ -642,7 +773,7 @@ describe("finance routes", () => {
         actualBalance: 0,
       },
     );
-    expect(missing.status).toBe(400);
+    expect(missing.status).toBe(404);
   });
 
   it("adds an ingreso transaction and rejects a closed session", async () => {
@@ -676,7 +807,7 @@ describe("finance routes", () => {
         reason: "Test",
       },
     );
-    expect(closed.status).toBe(400);
+    expect(closed.status).toBe(409);
   });
 
   it("creates reconciliation and rejects a missing session", async () => {
@@ -701,6 +832,6 @@ describe("finance routes", () => {
       countedYape: 0,
       countedCard: 0,
     });
-    expect(missing.status).toBe(400);
+    expect(missing.status).toBe(404);
   });
 });

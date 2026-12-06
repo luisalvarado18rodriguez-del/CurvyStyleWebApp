@@ -1,41 +1,21 @@
-import { Elysia, status } from "elysia";
+import { Elysia, t } from "elysia";
 import type { AuthGuard, AuthUser } from "../../core/auth.guard";
+import { badRequest, notFound } from "../../core/errors";
 import { db, type DB } from "../../db/connection";
 import { financeService } from "./finance.service";
 
-type OpenInput = Parameters<typeof financeService.openSession>[1];
-type CloseInput = Parameters<typeof financeService.closeSession>[1];
-type TransactionInput = Parameters<typeof financeService.addTransaction>[1];
-type ReconciliationInput = Parameters<
-  typeof financeService.createReconciliation
->[1];
+const money = (max = 1_000_000) => t.Number({ minimum: 0, maximum: max });
+const idParams = t.Object({ id: t.Integer({ minimum: 1 }) });
 
 const isAdmin = (user: AuthUser) => user.role === "admin";
 
-async function attempt<T>(operation: () => Promise<T>) {
-  try {
-    return await operation();
-  } catch (error: unknown) {
-    return status(400, {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
 // Sellers only touch their own cash sessions; a foreign or missing session
 // answers 404 so ids of other sellers' sessions are not revealed.
-async function asOwner<T>(
-  database: DB,
-  user: AuthUser,
-  sessionId: number,
-  operation: () => Promise<T>,
-) {
-  if (!isAdmin(user)) {
-    const ownerId = await financeService.getSessionOwner(database, sessionId);
-    if (ownerId !== Number(user.id))
-      return status(404, { error: "Sesión no encontrada" });
-  }
-  return attempt(operation);
+async function assertOwner(database: DB, user: AuthUser, sessionId: number) {
+  if (isAdmin(user)) return;
+  const ownerId = await financeService.getSessionOwner(database, sessionId);
+  if (ownerId !== Number(user.id))
+    throw notFound("Sesión de caja no encontrada");
 }
 
 async function activeSession(
@@ -46,9 +26,9 @@ async function activeSession(
   // Only an admin may look up another user's session.
   const userId =
     isAdmin(user) && userIdText ? Number(userIdText) : Number(user.id);
-  if (!userId) return status(400, { error: "userId inválido" });
-  const session = await financeService.getActiveSession(database, userId);
-  return session ? { session } : status(404, { session: null });
+  if (!Number.isInteger(userId) || userId < 1)
+    throw badRequest("userId inválido");
+  return financeService.getActiveSession(database, userId);
 }
 
 export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
@@ -62,38 +42,77 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
             isAdmin(authUser) ? undefined : Number(authUser.id),
           ),
         )
-        .post("/sessions", ({ body, authUser }) =>
-          attempt(() =>
+        .post(
+          "/sessions",
+          ({ body, authUser }) =>
             financeService.openSession(database, {
-              ...(body as OpenInput),
+              openingBalance: body.openingBalance,
               userId: Number(authUser.id),
             }),
-          ),
+          { body: t.Object({ openingBalance: money() }) },
         )
-        .get("/sessions/active", ({ query, authUser }) =>
-          activeSession(database, authUser, query.userId),
+        .get("/sessions/active", async ({ query, authUser, status }) => {
+          const session = await activeSession(database, authUser, query.userId);
+          return session ? { session } : status(404, { session: null });
+        })
+        .get(
+          "/sessions/:id",
+          async ({ params, authUser }) => {
+            await assertOwner(database, authUser, params.id);
+            return financeService.getSessionDetail(database, params.id);
+          },
+          { params: idParams },
         )
-        .patch("/sessions/:id/close", ({ params, body, authUser }) =>
-          asOwner(database, authUser, Number(params.id), () =>
-            financeService.closeSession(database, {
-              ...(body as Omit<CloseInput, "sessionId">),
-              sessionId: Number(params.id),
+        .patch(
+          "/sessions/:id/close",
+          async ({ params, body, authUser }) => {
+            await assertOwner(database, authUser, params.id);
+            return financeService.closeSession(database, {
+              ...body,
+              sessionId: params.id,
+            });
+          },
+          {
+            params: idParams,
+            body: t.Object({
+              actualBalance: money(),
+              notes: t.Optional(t.String({ maxLength: 500 })),
             }),
-          ),
+          },
         )
-        .post("/sessions/:id/transactions", ({ params, body, authUser }) =>
-          asOwner(database, authUser, Number(params.id), () =>
-            financeService.addTransaction(database, {
-              ...(body as Omit<TransactionInput, "sessionId">),
-              sessionId: Number(params.id),
+        .post(
+          "/sessions/:id/transactions",
+          async ({ params, body, authUser }) => {
+            await assertOwner(database, authUser, params.id);
+            return financeService.addTransaction(database, {
+              ...body,
+              sessionId: params.id,
+            });
+          },
+          {
+            params: idParams,
+            body: t.Object({
+              type: t.Union([t.Literal("ingreso"), t.Literal("egreso")]),
+              amount: t.Number({ exclusiveMinimum: 0, maximum: 1_000_000 }),
+              reason: t.String({ minLength: 1, maxLength: 200 }),
             }),
-          ),
+          },
         )
-        .post("/reconciliations", ({ body, authUser }) => {
-          const input = body as ReconciliationInput;
-          return asOwner(database, authUser, Number(input.sessionId), () =>
-            financeService.createReconciliation(database, input),
-          );
-        }),
+        .post(
+          "/reconciliations",
+          async ({ body, authUser }) => {
+            await assertOwner(database, authUser, body.sessionId);
+            return financeService.createReconciliation(database, body);
+          },
+          {
+            body: t.Object({
+              sessionId: t.Integer({ minimum: 1 }),
+              countedCash: money(),
+              countedYape: money(),
+              countedCard: money(),
+              observation: t.Optional(t.String({ maxLength: 500 })),
+            }),
+          },
+        ),
     );
 }

@@ -42,6 +42,7 @@ export const configServer = {
     teamName: env.TEAM_NAME || "CurvyStyle",
     timezone,
     domainFrontend: env.DOMAIN_FRONTEND || "http://localhost:5003",
+    maxBodyBytes: numberEnv(env.MAX_BODY_BYTES, 5 * 1024 * 1024),
   },
   auth: {
     jwtSecret: env.JWT_SECRET || DEV_JWT_SECRET,
@@ -70,6 +71,9 @@ export const configServer = {
     secretAccessKey: env.R2_SECRET_ACCESS_KEY || "",
     bucket: env.R2_BUCKET || "",
     urlExpiresIn: numberEnv(env.R2_URL_EXPIRES_IN, 3600),
+    // When set (an R2 public bucket domain), /files/* redirects there so
+    // images do not travel through the API server.
+    publicUrl: (env.R2_PUBLIC_URL || "").replace(/\/+$/, ""),
   },
   redis: { url: env.REDIS_URL || "" },
 } as const;

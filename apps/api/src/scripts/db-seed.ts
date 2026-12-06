@@ -6,9 +6,9 @@ async function main(): Promise<void> {
     await getDb()
       .insert(salesPaymentMethods)
       .values([
-        { name: "Efectivo", requiresReference: false },
-        { name: "Yape/Plin", requiresReference: true },
-        { name: "POS Niubiz", requiresReference: true },
+        { name: "Efectivo", requiresReference: false, kind: "cash" },
+        { name: "Yape/Plin", requiresReference: true, kind: "yape" },
+        { name: "POS Niubiz", requiresReference: true, kind: "card" },
       ])
       .onConflictDoNothing({ target: salesPaymentMethods.name });
     console.log("Métodos de pago listos");
