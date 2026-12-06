@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { mkdir, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { S3Client } from "bun";
 import { configServer } from "../config";
 
@@ -72,10 +74,60 @@ export class R2Storage implements Storage {
   }
 }
 
+const TYPES_BY_EXTENSION: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+// Local development without R2 credentials: files go to apps/api/.uploads.
+// Never used in production.
+export class DiskStorage implements Storage {
+  constructor(private readonly root: string) {}
+
+  private path(key: string): string {
+    const safe = key
+      .split("/")
+      .filter((part) => part && part !== "." && part !== "..")
+      .join("/");
+    return join(this.root, safe);
+  }
+
+  async putObject(key: string, data: ObjectData): Promise<void> {
+    const target = this.path(key);
+    await mkdir(dirname(target), { recursive: true });
+    await Bun.write(target, data);
+  }
+
+  async getObject(key: string): Promise<StoredObject | null> {
+    const file = Bun.file(this.path(key));
+    if (!(await file.exists())) return null;
+    const extension = key.slice(key.lastIndexOf(".") + 1).toLowerCase();
+    return {
+      body: new Uint8Array(await file.arrayBuffer()),
+      contentType: TYPES_BY_EXTENSION[extension],
+    };
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    await rm(this.path(key), { force: true });
+  }
+
+  presignGetUrl(key: string): string {
+    return `/files/${key}`;
+  }
+}
+
 export function createStorage(client?: S3ObjectClient): Storage {
   if (client) return new R2Storage(client);
   const { endpoint, accessKeyId, secretAccessKey, bucket } = configServer.r2;
   if (!endpoint || !accessKeyId || !secretAccessKey || !bucket) {
+    if (configServer.server.isDevelopment) {
+      console.warn(
+        "[Storage] R2 no configurado; imágenes en apps/api/.uploads",
+      );
+      return new DiskStorage(join(import.meta.dir, "../../.uploads"));
+    }
     throw new Error("Almacenamiento R2 no configurado");
   }
   return new R2Storage(

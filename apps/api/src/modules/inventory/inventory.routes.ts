@@ -28,7 +28,17 @@ const productFields = {
   description: nullableText(1000),
   originId: t.Optional(t.Union([t.Integer({ minimum: 1 }), t.Null()])),
   category: nullableText(80),
-  imageUrl: nullableText(300),
+  // A key returned by /upload-image, or the data: URL older products kept.
+  imageUrl: t.Optional(
+    t.Union([
+      t.String({ pattern: "^products/[0-9a-f-]{36}\\.(jpg|png|webp)$" }),
+      t.String({
+        pattern: "^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$",
+        maxLength: 3_000_000,
+      }),
+      t.Null(),
+    ]),
+  ),
   variants: t.Optional(t.Array(variantBody, { maxItems: 50 })),
 };
 const productBody = t.Object({

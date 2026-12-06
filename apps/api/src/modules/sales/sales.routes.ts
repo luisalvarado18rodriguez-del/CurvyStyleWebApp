@@ -30,6 +30,12 @@ export function createSalesRoutes(guard: AuthGuard, database: DB = db) {
     .guard({ requireAuth: true }, (app) =>
       app
         .get("/payment-methods", () => salesService.getPaymentMethods(database))
+        .get("/summary", ({ authUser }) =>
+          salesService.getSummary(database, {
+            viewerId: Number(authUser.id),
+            userId: authUser.role === "admin" ? undefined : Number(authUser.id),
+          }),
+        )
         // The author always comes from the token, never from the body.
         .post(
           "/",

@@ -258,3 +258,45 @@ describe("salesService.processSale", () => {
     expect(await stockOf(variant.id)).toBe(0);
   });
 });
+
+describe("salesService.getSummary", () => {
+  it("adds up today's sales, payment kinds, low stock and the open cash", async () => {
+    const { user, session, variant, cash, yape } = await seller(3, 100);
+    const other = await insertTestUser({ email: "eva@x.com", role: "seller" });
+    await insertTestSession(other.id, 0);
+    await salesService.processSale(getDb(), {
+      userId: user.id,
+      items: [{ variantId: variant.id, quantity: 2 }],
+      payments: [
+        { methodId: cash.id, amount: 60 },
+        { methodId: yape.id, amount: 40, reference: "OP" },
+      ],
+    });
+    await salesService.processSale(getDb(), {
+      userId: other.id,
+      items: [{ variantId: variant.id, quantity: 1 }],
+      payments: [{ methodId: cash.id, amount: 50 }],
+    });
+
+    const mine = await salesService.getSummary(getDb(), {
+      userId: user.id,
+      viewerId: user.id,
+    });
+    expect(mine.today).toEqual({
+      orders: 1,
+      total: 100,
+      units: 2,
+      byMethod: { cash: 60, yape: 40, card: 0, other: 0 },
+    });
+    expect(mine.recent).toHaveLength(1);
+    expect(mine.recent[0].methods.sort()).toEqual(["Efectivo", "Yape/Plin"]);
+    expect(mine.cashSession?.id).toBe(session.id);
+    expect(mine.lowStock).toEqual([
+      expect.objectContaining({ variantId: variant.id, stock: 0 }),
+    ]);
+
+    const store = await salesService.getSummary(getDb(), { viewerId: user.id });
+    expect(store.today.orders).toBe(2);
+    expect(store.today.total).toBe(150);
+  });
+});

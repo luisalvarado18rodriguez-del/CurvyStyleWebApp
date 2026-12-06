@@ -16,6 +16,9 @@ yarn-error.log*
 
 dist/
 
+# local image storage when R2 is not configured (development only)
+apps/api/.uploads/
+
 # turborepo
 .turbo/
 

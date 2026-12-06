@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { badRequest, conflict, notFound } from "../../core/errors";
 import { fromCents, toCents } from "../../core/money";
 import type { DB } from "../../db/connection";
@@ -184,7 +184,110 @@ async function saveOrder(
   return order.id;
 }
 
+const LOW_STOCK = 2;
+
 export const salesService = {
+  // Today's figures for the dashboard (or the mobile home). Admins see the
+  // whole store, sellers only their own sales. "Today" follows TZ.
+  getSummary: async (db: DB, scope: { userId?: number; viewerId: number }) => {
+    const orders = schema.salesOrders;
+    const today = sql`${orders.createdAt} >= date_trunc('day', now())`;
+    const mine = scope.userId ? eq(orders.userId, scope.userId) : undefined;
+    const [totals] = await db
+      .select({
+        count: sql<number>`COUNT(*)::int`,
+        total: sql<string>`COALESCE(SUM(${orders.total}), 0)`,
+      })
+      .from(orders)
+      .where(and(today, mine));
+    const [items] = await db
+      .select({
+        units: sql<number>`COALESCE(SUM(${schema.salesOrderItems.quantity}), 0)::int`,
+      })
+      .from(schema.salesOrderItems)
+      .innerJoin(orders, eq(schema.salesOrderItems.orderId, orders.id))
+      .where(and(today, mine));
+    const byKind = await db
+      .select({
+        kind: schema.salesPaymentMethods.kind,
+        amount: sql<string>`COALESCE(SUM(${schema.salesPayments.amount}), 0)`,
+      })
+      .from(schema.salesPayments)
+      .innerJoin(orders, eq(schema.salesPayments.orderId, orders.id))
+      .innerJoin(
+        schema.salesPaymentMethods,
+        eq(schema.salesPayments.methodId, schema.salesPaymentMethods.id),
+      )
+      .where(and(today, mine))
+      .groupBy(schema.salesPaymentMethods.kind);
+    const recent = await db
+      .select({
+        id: orders.id,
+        createdAt: orders.createdAt,
+        total: orders.total,
+        sellerName: schema.coreUsers.fullName,
+        units: sql<number>`(SELECT COALESCE(SUM(quantity), 0)::int FROM sales_order_items WHERE order_id = ${orders.id})`,
+        methods: sql<
+          string[]
+        >`ARRAY(SELECT DISTINCT m.name FROM sales_payments p JOIN sales_payment_methods m ON m.id = p.method_id WHERE p.order_id = ${orders.id})`,
+      })
+      .from(orders)
+      .leftJoin(schema.coreUsers, eq(orders.userId, schema.coreUsers.id))
+      .where(mine)
+      .orderBy(desc(orders.createdAt))
+      .limit(10);
+    const lowStock = await db
+      .select({
+        variantId: schema.inventoryProductVariants.id,
+        productName: schema.inventoryProducts.name,
+        size: schema.inventoryProductVariants.size,
+        stock: schema.inventoryProductVariants.stock,
+      })
+      .from(schema.inventoryProductVariants)
+      .innerJoin(
+        schema.inventoryProducts,
+        eq(
+          schema.inventoryProductVariants.productId,
+          schema.inventoryProducts.id,
+        ),
+      )
+      .where(
+        and(
+          eq(schema.inventoryProductVariants.active, true),
+          isNull(schema.inventoryProducts.deletedAt),
+          lte(schema.inventoryProductVariants.stock, LOW_STOCK),
+        ),
+      )
+      .orderBy(schema.inventoryProductVariants.stock)
+      .limit(20);
+    const [cash] = await db
+      .select({
+        id: schema.financeCashSessions.id,
+        expectedBalance: schema.financeCashSessions.expectedBalance,
+        openedAt: schema.financeCashSessions.openedAt,
+      })
+      .from(schema.financeCashSessions)
+      .where(
+        and(
+          eq(schema.financeCashSessions.userId, scope.viewerId),
+          eq(schema.financeCashSessions.status, "open"),
+        ),
+      );
+    const methods = { cash: 0, yape: 0, card: 0, other: 0 };
+    for (const row of byKind) methods[row.kind] = Number(row.amount);
+    return {
+      today: {
+        orders: totals.count,
+        total: Number(totals.total),
+        units: items.units,
+        byMethod: methods,
+      },
+      recent: recent.map((r) => ({ ...r, methods: r.methods ?? [] })),
+      lowStock,
+      cashSession: cash ?? null,
+    };
+  },
+
   getPaymentMethods: async (db: DB) => {
     return db
       .select({
