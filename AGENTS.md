@@ -60,23 +60,28 @@ For a local admin, use `bun run db:create-admin` or pass `--email` and `--name` 
 - `src/db/schema.ts` is the Drizzle schema; tables are prefixed by domain (`core_*`, `inventory_*`, `sales_*`, `finance_*`). Migrations in `apps/api/migrations/` are split per domain (`0000_core` → `0003_finance`) and are hand-ordered by FK dependency.
 - Responses use camelCase (`fullName`), except `POST /auth/register`, which takes `full_name`.
 - Never return `passwordHash`; `core.service` strips it on create/update.
-- Selling a product (`salesService.processSale`) decrements variant stock and writes `inventory_stock_movements` rows; `/history/movements` reads them back.
+- Selling a product (`salesService.processSale`) needs an open cash session of the seller, prices items from the database (clients send only `variantId` + `quantity`), takes stock with a guarded UPDATE, checks that payments add up, adds cash payments to the session's `expected_balance` and writes `inventory_stock_movements` rows; `/history/movements` reads them back. Stock adjustments and initial stock also write movements (`ADJUSTMENT`, `INITIAL`).
+- Inventory writes are admin only; sellers send stock difference reports (`/inventory/reports`) that an admin approves or rejects.
+- Errors: throw `AppError` (`core/errors.ts`) for anything the client may read; any other error becomes a generic 500 with an `errorId`. Authentication runs in the guard's `transform` hook, before body validation.
+- Request bodies are validated with `t.Object` in each route. Sensitive actions call `audit()` (`core/audit.ts`), readable at `GET /audit`.
+- The client IP comes from `core/client-ip.ts` (`TRUSTED_PROXIES`); rate limits live in `core/rate-limit.ts` and fall back to memory when Redis is down.
 
 ## Testing quirks
 
 - Tests run with `bun:test` (not Vitest). TypeScript is checked on the fly.
-- `src/__tests__/helpers/db.ts` provides `getTestDb()`, which creates an isolated PostgreSQL schema per test and cleans up after. When you add a migration, add it to `applySchema` there and to the table list in `clearData` (reverse FK order).
+- `src/__tests__/helpers/db.ts` creates an isolated PostgreSQL schema per test file and applies every migration. When you add a table, add it to the table list in `clearData` (reverse FK order). The helper refuses `localhost`, so point `DB_HOST` at an alias (CI uses `pgtest` in `/etc/hosts`) and run with `NODE_ENV=test`.
 - Unit tests can inject dependencies (e.g., a fake Redis client or in-memory store) to avoid external services. Never require live Redis/R2 in tests.
 - Integration tests call `app.request(...)` directly to test full routes with guards; this bypasses HTTP/CORS but tests the actual Elysia instance.
 
 ## Web architecture
 
 - `src/modules/<feature>/{pages,components,services}`; each service is a thin `fetch` wrapper that uses `/api/...` (the Vite dev server proxies `/api` → `http://localhost:3000` and strips the prefix). `AuthContext` calls `VITE_API_URL` directly instead.
-- The JWT lives in `localStorage` under `TOKEN_KEY` (`src/lib/auth.ts`); services must use `getAuthHeaders()` from there rather than reading storage themselves.
+- The access token lives in `localStorage` under `TOKEN_KEY` (`src/lib/auth.ts`); the refresh token is an HttpOnly cookie (`X-Session-Transport: cookie`, `credentials: 'include'`). Services must use `getAuthHeaders()`/`apiFetch` from there rather than reading storage themselves. Product images resolve through `lib/images.ts`.
 - `src/App.tsx` splits routes into unauthenticated (`/login`) and an authenticated `MainLayout` shell; `/users` is admin-only. `AuthProvider` sits inside Ant Design's `<App>` so it can use `App.useApp()`; use that hook for `message`/`modal` instead of the static `message` import.
 - Theme tokens live in `src/styles/theme.ts` and `src/styles/index.css` (`glass-card`, `page-transition`). Layout: fixed `Sider` on `lg+`, `Drawer` menu below.
 - Ant Design is `latest` (v6): use `variant="borderless"`, `styles.content`/`styles.container`, `Divider titlePlacement`, `pagination.placement` arrays. Many v5 snippets will not type-check.
-- `modules/cash` (Caja) is still a UI stub that does not call the `/finance/*` endpoints the API already provides. `modules/pos/pages/POSPage.tsx` is unused; the live POS is `modules/sales/pages/SalesPage.tsx`.
+- `modules/cash` (Caja) drives `/finance/*` (open, movements, count, close). The dashboard reads `GET /sales/summary`. `modules/pos/pages/POSPage.tsx` is unused; the live POS is `modules/sales/pages/SalesPage.tsx`.
+- The future mobile app's contract with the API is in `docs/arquitectura/app-movil.md`.
 
 ## Docs site
 
