@@ -1,7 +1,9 @@
 import { cors } from "@elysiajs/cors";
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import { configServer } from "./config";
+import { listAudit, type IpResolver } from "./core/audit";
 import { createAuthGuard } from "./core/auth.guard";
+import { defaultClientIp } from "./core/client-ip";
 import {
   AppError,
   internalError,
@@ -9,11 +11,12 @@ import {
   validationMessage,
 } from "./core/errors";
 import { ALLOWED_IMAGE_TYPES } from "./core/image";
+import { hitRateLimit, tooManyRequests } from "./core/rate-limit";
 import { cache, type CacheClient } from "./core/redis";
 import { createSessionService } from "./core/session";
 import { storage, type Storage } from "./core/storage";
 import { db, type DB } from "./db/connection";
-import { createAuthRoutes } from "./modules/core/auth.routes";
+import { createAuthRoutes, TRANSPORT_HEADER } from "./modules/core/auth.routes";
 import { createUserRoutes } from "./modules/core/user.routes";
 import { createFinanceRoutes } from "./modules/finance/finance.routes";
 import { createHistoryRoutes } from "./modules/history/history.routes";
@@ -23,28 +26,44 @@ import { createSalesRoutes } from "./modules/sales/sales.routes";
 const origins = [configServer.server.domainFrontend];
 if (!configServer.server.isProduction) origins.push("http://localhost:5003");
 
+export type AppOptions = { clientIp?: IpResolver };
+
 export function createApp(
   database: DB = db,
   objectStorage: Storage = storage,
   cacheClient: CacheClient = cache,
+  options: AppOptions = {},
 ) {
   const sessions = createSessionService(database, cacheClient);
   const guard = createAuthGuard(sessions);
+  const clientIp = options.clientIp ?? defaultClientIp;
+  const perMinute = {
+    max: configServer.server.rateLimitPerMinute,
+    windowSeconds: 60,
+  };
   return (
     new Elysia()
       .use(
         cors({
           origin: [...new Set(origins)],
           methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-          allowedHeaders: ["Authorization", "Content-Type"],
+          allowedHeaders: ["Authorization", "Content-Type", TRANSPORT_HEADER],
+          // The web sends its HttpOnly refresh cookie to /auth.
+          credentials: true,
         }),
       )
       // Bun also enforces maxRequestBodySize in server.ts; this answers early
       // and keeps the limit testable without a real socket.
-      .onRequest(({ request, status }) => {
+      .onRequest(async ({ request, server, status }) => {
         const length = Number(request.headers.get("content-length") ?? 0);
         if (length > configServer.server.maxBodyBytes)
           return status(413, { message: "La petición es demasiado grande" });
+        // Global limit per real client IP, for every route (Traefik should
+        // also limit in front of the API; see docs/operacion/despliegue.md).
+        const ip = clientIp(request, server);
+        if (!ip || request.method === "OPTIONS") return;
+        const result = await hitRateLimit(cacheClient, "global", ip, perMinute);
+        if (!result.allowed) return tooManyRequests(result.retryAfter);
       })
       .onError({ as: "global" }, ({ code, error, status }) => {
         if (error instanceof AppError)
@@ -84,12 +103,41 @@ export function createApp(
           },
         });
       })
-      .use(createAuthRoutes({ database, sessions, cache: cacheClient, guard }))
+      .use(
+        createAuthRoutes({
+          database,
+          sessions,
+          cache: cacheClient,
+          guard,
+          clientIp,
+        }),
+      )
       .use(createUserRoutes(guard, sessions, database))
       .use(createInventoryRoutes(guard, database, objectStorage))
       .use(createSalesRoutes(guard, database))
       .use(createFinanceRoutes(guard, database))
       .use(createHistoryRoutes(guard, database))
+      .use(
+        new Elysia().use(guard).get(
+          "/audit",
+          ({ query }) =>
+            listAudit(database, {
+              limit: query.limit ?? 50,
+              offset: query.offset ?? 0,
+              action: query.action,
+              actorId: query.actorId,
+            }),
+          {
+            requireAdmin: true,
+            query: t.Object({
+              limit: t.Optional(t.Integer({ minimum: 1, maximum: 200 })),
+              offset: t.Optional(t.Integer({ minimum: 0 })),
+              action: t.Optional(t.String({ maxLength: 60 })),
+              actorId: t.Optional(t.Integer({ minimum: 1 })),
+            }),
+          },
+        ),
+      )
   );
 }
 

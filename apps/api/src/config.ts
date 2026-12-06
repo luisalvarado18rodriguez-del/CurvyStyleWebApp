@@ -43,11 +43,21 @@ export const configServer = {
     timezone,
     domainFrontend: env.DOMAIN_FRONTEND || "http://localhost:5003",
     maxBodyBytes: numberEnv(env.MAX_BODY_BYTES, 5 * 1024 * 1024),
+    // Comma-separated IPs/CIDRs of the reverse proxy (Traefik). Only requests
+    // coming from them may set the client IP through X-Forwarded-For.
+    trustedProxies: env.TRUSTED_PROXIES || "",
+    rateLimitPerMinute: numberEnv(env.RATE_LIMIT_PER_MINUTE, 300),
   },
   auth: {
     jwtSecret: env.JWT_SECRET || DEV_JWT_SECRET,
     accessExpireIn: numberEnv(env.JWT_ACCESS_EXPIRE_IN, 900),
     refreshExpireIn: numberEnv(env.JWT_REFRESH_EXPIRE_IN, 604800),
+    // The web keeps its refresh token in this HttpOnly cookie. Use "None"
+    // only if the web and the API live on different sites.
+    refreshCookieSameSite:
+      (["Strict", "Lax", "None"] as const).find(
+        (value) => value === env.REFRESH_COOKIE_SAMESITE,
+      ) ?? "Strict",
   },
   session: { retentionDays: numberEnv(env.SESSION_RETENTION_DAYS, 30) },
   db: {
@@ -57,6 +67,8 @@ export const configServer = {
     user: env.DB_USER || "",
     password: env.DB_PASSWORD || "",
     maxPoolSize: numberEnv(env.DB_MAX_POOL_SIZE, 10),
+    // Turn on when the database is reached outside the Docker/Tailscale network.
+    ssl: booleanEnv(env.DB_SSL, false),
   },
   email: {
     host: env.EMAIL_HOST || "",

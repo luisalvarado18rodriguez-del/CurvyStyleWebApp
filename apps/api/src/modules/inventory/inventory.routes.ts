@@ -1,5 +1,7 @@
 import { Elysia, t } from "elysia";
+import { audit } from "../../core/audit";
 import type { AuthGuard } from "../../core/auth.guard";
+import { defaultClientIp } from "../../core/client-ip";
 import { AppError, badRequest } from "../../core/errors";
 import { detectImage, MAX_IMAGE_BYTES } from "../../core/image";
 import { buildObjectKey, storage, type Storage } from "../../core/storage";
@@ -81,11 +83,26 @@ export function createInventoryRoutes(
           )
           .post(
             "/reports",
-            ({ body, authUser }) =>
-              inventoryService.createReport(database, {
+            async ({ body, authUser, request, server }) => {
+              const report = await inventoryService.createReport(database, {
                 ...body,
                 reportedBy: Number(authUser.id),
-              }),
+              });
+              await audit(database, {
+                actorId: Number(authUser.id),
+                action: "stock_report.create",
+                entity: "variant",
+                entityId: body.variantId,
+                data: {
+                  reportId: report.id,
+                  systemStock: report.systemStock,
+                  countedStock: report.countedStock,
+                  reason: body.reason,
+                },
+                ip: defaultClientIp(request, server),
+              });
+              return report;
+            },
             {
               body: t.Object({
                 variantId: t.Integer({ minimum: 1 }),
@@ -106,21 +123,45 @@ export function createInventoryRoutes(
           )
           .post(
             "/",
-            ({ body, authUser }) =>
-              inventoryService.createProduct(
+            async ({ body, authUser, request, server }) => {
+              const result = await inventoryService.createProduct(
                 database,
                 body,
                 Number(authUser.id),
-              ),
+              );
+              await audit(database, {
+                actorId: Number(authUser.id),
+                action: "product.create",
+                entity: "product",
+                entityId: result.productId,
+                data: { name: body.name },
+                ip: defaultClientIp(request, server),
+              });
+              return result;
+            },
             { body: productBody },
           )
           .post(
             "/adjust-stock",
-            ({ body, authUser }) =>
-              inventoryService.adjustStock(database, {
+            async ({ body, authUser, request, server }) => {
+              const result = await inventoryService.adjustStock(database, {
                 ...body,
                 userId: Number(authUser.id),
-              }),
+              });
+              await audit(database, {
+                actorId: Number(authUser.id),
+                action: "stock.adjust",
+                entity: "variant",
+                entityId: body.variantId,
+                data: {
+                  quantityChange: body.quantityChange,
+                  reason: body.reason,
+                  newStock: result.newStock,
+                },
+                ip: defaultClientIp(request, server),
+              });
+              return result;
+            },
             {
               body: t.Object({
                 variantId: t.Integer({ minimum: 1 }),
@@ -134,12 +175,22 @@ export function createInventoryRoutes(
           )
           .patch(
             "/reports/:id",
-            ({ params, body, authUser }) =>
-              inventoryService.reviewReport(database, {
+            async ({ params, body, authUser, request, server }) => {
+              const result = await inventoryService.reviewReport(database, {
                 reportId: params.id,
                 reviewerId: Number(authUser.id),
                 ...body,
-              }),
+              });
+              await audit(database, {
+                actorId: Number(authUser.id),
+                action: `stock_report.${body.action}`,
+                entity: "stock_report",
+                entityId: params.id,
+                data: { newStock: result.newStock, note: body.note },
+                ip: defaultClientIp(request, server),
+              });
+              return result;
+            },
             {
               params: idParams,
               body: t.Object({
@@ -150,18 +201,41 @@ export function createInventoryRoutes(
           )
           .put(
             "/:id",
-            ({ params, body, authUser }) =>
-              inventoryService.updateProduct(
+            async ({ params, body, authUser, request, server }) => {
+              const product = await inventoryService.updateProduct(
                 database,
                 params.id,
                 body,
                 Number(authUser.id),
-              ),
+              );
+              await audit(database, {
+                actorId: Number(authUser.id),
+                action: "product.update",
+                entity: "product",
+                entityId: params.id,
+                data: { fields: Object.keys(body) },
+                ip: defaultClientIp(request, server),
+              });
+              return product;
+            },
             { params: idParams, body: productUpdateBody },
           )
           .delete(
             "/:id",
-            ({ params }) => inventoryService.deleteProduct(database, params.id),
+            async ({ params, authUser, request, server }) => {
+              const product = await inventoryService.deleteProduct(
+                database,
+                params.id,
+              );
+              await audit(database, {
+                actorId: Number(authUser.id),
+                action: "product.delete",
+                entity: "product",
+                entityId: params.id,
+                ip: defaultClientIp(request, server),
+              });
+              return product;
+            },
             { params: idParams },
           ),
       )

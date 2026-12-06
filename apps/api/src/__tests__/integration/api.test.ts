@@ -242,7 +242,7 @@ describe("auth routes", () => {
     expect(disabled.status).toBe(403);
   });
 
-  it("renews a valid token and rejects invalid or missing tokens", async () => {
+  it("confirms a valid token without issuing a new one", async () => {
     await insertTestUserWithPassword("Pass123!", {
       email: "verify@curvystyle.com",
     });
@@ -257,10 +257,11 @@ describe("auth routes", () => {
     });
     expect(verified.status).toBe(200);
     const data = (await verified.json()) as {
-      token: string;
+      token?: string;
       user: { email: string };
     };
-    expect(typeof data.token).toBe("string");
+    // Renewal is only through /auth/refresh (M2).
+    expect(data.token).toBeUndefined();
     expect(data.user.email).toBe("verify@curvystyle.com");
     expect(
       (
@@ -273,6 +274,174 @@ describe("auth routes", () => {
     expect(
       (await request("/auth/verify-token", { method: "POST" })).status,
     ).toBe(401);
+  });
+});
+
+describe("user management (M1, B5, B6, B7)", () => {
+  const login = async (email: string, password: string) =>
+    (await (
+      await jsonRequest("/auth/login", "POST", { email, password })
+    ).json()) as { token: string };
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+  it("edits the user in the URL even if the body carries another id", async () => {
+    const admin = await insertTestUser();
+    const target = await insertTestUser({
+      email: "ana@curvystyle.com",
+      role: "seller",
+    });
+    const response = await jsonAs(admin.id, `/users/${target.id}`, "PUT", {
+      id: admin.id,
+      fullName: "Ana Editada",
+    });
+    expect(response.status).toBe(200);
+    const [stillAdmin] = await getDb()
+      .select()
+      .from(schema.coreUsers)
+      .where(eq(schema.coreUsers.id, admin.id));
+    expect(stillAdmin.fullName).toBe("Test User");
+    expect(stillAdmin.role).toBe("admin");
+  });
+
+  it("deactivates instead of deleting, even with sales, and ends the sessions", async () => {
+    const admin = await insertTestUser();
+    await insertTestUserWithPassword("Vendedora1", {
+      email: "vende@curvystyle.com",
+      role: "seller",
+    });
+    const session = await login("vende@curvystyle.com", "Vendedora1");
+    const [seller] = await getDb()
+      .select()
+      .from(schema.coreUsers)
+      .where(eq(schema.coreUsers.email, "vende@curvystyle.com"));
+    await insertTestSession(seller.id, 0);
+    const { variant } = await insertTestVariant(5);
+    const [method] = await salesService.getPaymentMethods(getDb());
+    await salesService.processSale(getDb(), {
+      userId: seller.id,
+      items: [{ variantId: variant.id, quantity: 1 }],
+      payments: [{ methodId: method.id, amount: 50 }],
+    });
+    const removed = await request(`/users/${seller.id}`, {
+      method: "DELETE",
+      headers: await cachedBearer(memoryCache, "admin", { id: admin.id }),
+    });
+    expect(removed.status).toBe(200);
+    const [row] = await getDb()
+      .select()
+      .from(schema.coreUsers)
+      .where(eq(schema.coreUsers.id, seller.id));
+    expect(row.enable).toBe(false);
+    expect(
+      (await request("/inventory", { headers: auth(session.token) })).status,
+    ).toBe(401);
+  });
+
+  it("ends the sessions of a user whose role changes", async () => {
+    const admin = await insertTestUser();
+    await insertTestUserWithPassword("Vendedora1", {
+      email: "rol@curvystyle.com",
+      role: "seller",
+    });
+    const session = await login("rol@curvystyle.com", "Vendedora1");
+    const [seller] = await getDb()
+      .select()
+      .from(schema.coreUsers)
+      .where(eq(schema.coreUsers.email, "rol@curvystyle.com"));
+    await jsonAs(admin.id, `/users/${seller.id}`, "PUT", { role: "admin" });
+    expect(
+      (await request("/inventory", { headers: auth(session.token) })).status,
+    ).toBe(401);
+  });
+
+  it("does not let an admin disable or demote themselves", async () => {
+    const admin = await insertTestUser();
+    expect(
+      (await jsonAs(admin.id, `/users/${admin.id}`, "PUT", { enable: false }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await jsonAs(admin.id, `/users/${admin.id}`, "PUT", { role: "seller" }))
+        .status,
+    ).toBe(409);
+  });
+
+  it("lets any user change their own password with the current one", async () => {
+    await insertTestUserWithPassword("Vendedora1", {
+      email: "yo@curvystyle.com",
+      role: "seller",
+    });
+    const session = await login("yo@curvystyle.com", "Vendedora1");
+    const change = (body: unknown) =>
+      jsonRequest("/users/me/password", "PUT", body, auth(session.token));
+    expect(
+      (await change({ currentPassword: "mala", newPassword: "Nueva12345" }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await change({ currentPassword: "Vendedora1", newPassword: "corta" }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await change({
+          currentPassword: "Vendedora1",
+          newPassword: "Nueva12345",
+        })
+      ).status,
+    ).toBe(200);
+    const relogin = await jsonRequest("/auth/login", "POST", {
+      email: "yo@curvystyle.com",
+      password: "Nueva12345",
+    });
+    expect(relogin.status).toBe(200);
+  });
+
+  it("requires passwords of at least 8 characters", async () => {
+    const response = await protectedJson("/users", "POST", {
+      email: "corta@curvystyle.com",
+      password: "1234567",
+      fullName: "Corta",
+    });
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("audit log (M10)", () => {
+  it("records sensitive actions and only admins can read it", async () => {
+    const admin = await insertTestUser();
+    await insertTestUserWithPassword("Vendedora1", {
+      email: "audit@curvystyle.com",
+      role: "seller",
+    });
+    await jsonRequest("/auth/login", "POST", {
+      email: "audit@curvystyle.com",
+      password: "mal",
+    });
+    await jsonRequest("/auth/login", "POST", {
+      email: "audit@curvystyle.com",
+      password: "Vendedora1",
+    });
+    const { variant } = await insertTestVariant(5);
+    await jsonAs(admin.id, "/inventory/adjust-stock", "POST", {
+      variantId: variant.id,
+      quantityChange: 2,
+      reason: "Reposición",
+    });
+    const response = await request("/audit", {
+      headers: await cachedBearer(memoryCache, "admin", { id: admin.id }),
+    });
+    expect(response.status).toBe(200);
+    const rows = (await response.json()) as { action: string }[];
+    expect(rows.map((r) => r.action)).toEqual([
+      "stock.adjust",
+      "auth.login",
+      "auth.login_failed",
+    ]);
+    const asSeller = await request("/audit", {
+      headers: await cachedBearer(memoryCache, "seller"),
+    });
+    expect(asSeller.status).toBe(403);
   });
 });
 

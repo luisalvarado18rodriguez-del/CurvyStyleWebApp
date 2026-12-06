@@ -154,7 +154,33 @@ docker run --rm \
 
 ## Detrás de Traefik/Dokploy
 
-La API recibe la IP del cliente a través del proxy (Traefik). Sin configuración especial, la API ve la IP del proxy, no la del cliente real. Esto afecta el rate limit de login: efectivamente limitado por email (no por IP). En el futuro, se puede confiar en `X-Forwarded-For` para recuperar la IP real, pero requiere validación de que el proxy la agrega.
+Detrás de Traefik la API ve la IP del proxy. Para usar la IP real del cliente (límites de login, límite global y log de auditoría) define `TRUSTED_PROXIES` con la red de Docker donde corre Traefik, por ejemplo:
+
+```
+TRUSTED_PROXIES=172.16.0.0/12,10.0.0.0/8
+```
+
+La API solo lee `X-Forwarded-For` cuando la conexión viene de esas redes, y toma el último salto que no es un proxy, así que un cliente no puede inventarse la IP.
+
+Límites que aplica la API (Redis; si Redis cae, siguen en memoria del proceso):
+
+| Límite | Valor |
+|---|---|
+| Login por IP + correo | 10 intentos / 15 min |
+| Login por IP (cualquier correo) | 30 intentos / 15 min |
+| Refresh por IP + sesión | 10 / 15 min |
+| Cualquier ruta por IP | `RATE_LIMIT_PER_MINUTE` (300/min) |
+| Cuerpo de la petición | `MAX_BODY_BYTES` (5 MB) |
+
+Conviene además un límite en Traefik, antes de que la petición llegue a la API. En Dokploy, en las labels del servicio:
+
+```
+traefik.http.middlewares.cs-ratelimit.ratelimit.average=20
+traefik.http.middlewares.cs-ratelimit.ratelimit.burst=50
+traefik.http.routers.<router-de-la-api>.middlewares=cs-ratelimit
+```
+
+La pruebas de carga (JMeter) se hacen contra `docker-compose.dev.yml`, nunca contra producción.
 
 ## Dokploy (VPS)
 
@@ -163,7 +189,7 @@ La API recibe la IP del cliente a través del proxy (Traefik). Sin configuració
 - [ ] **Servicio de base de datos**: PostgreSQL 18+ con credenciales seguras
 - [ ] **Servicio de cache**: Redis 8+ accesible desde la app (opcional para datos, requerido para rate limit)
 - [ ] **Secretos**:
-  - [ ] `JWT_SECRET` (32+ caracteres aleatorios)
+  - [ ] `JWT_SECRET` (32+ caracteres aleatorios; la API no arranca si es corto o el de ejemplo)
   - [ ] `DB_PASSWORD` (contraseña fuerte)
   - [ ] `R2_SECRET_ACCESS_KEY`
   - [ ] `EMAIL_PASSWORD` (si se usa)
@@ -171,6 +197,7 @@ La API recibe la IP del cliente a través del proxy (Traefik). Sin configuració
 - [ ] **Variables de entorno**: Todas las requeridas en Prod definidas
 - [ ] **Health check**: `GET /` debe devolver `200`
 - [ ] **Migraciones**: `bun run db:migrate` corre antes de cada deploy
+- [ ] **IP real**: `TRUSTED_PROXIES` con la red de Traefik
 - [ ] **First admin**: `bun run db:create-admin` después del primer deploy
 
 ### Procedimiento en Dokploy

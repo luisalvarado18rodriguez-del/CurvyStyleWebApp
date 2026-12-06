@@ -1,5 +1,7 @@
 import { Elysia, t } from "elysia";
+import { audit } from "../../core/audit";
 import type { AuthGuard, AuthUser } from "../../core/auth.guard";
+import { defaultClientIp } from "../../core/client-ip";
 import { badRequest, notFound } from "../../core/errors";
 import { db, type DB } from "../../db/connection";
 import { financeService } from "./finance.service";
@@ -44,11 +46,21 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
         )
         .post(
           "/sessions",
-          ({ body, authUser }) =>
-            financeService.openSession(database, {
+          async ({ body, authUser, request, server }) => {
+            const result = await financeService.openSession(database, {
               openingBalance: body.openingBalance,
               userId: Number(authUser.id),
-            }),
+            });
+            await audit(database, {
+              actorId: Number(authUser.id),
+              action: "cash.open",
+              entity: "cash_session",
+              entityId: result.sessionId,
+              data: { openingBalance: body.openingBalance },
+              ip: defaultClientIp(request, server),
+            });
+            return result;
+          },
           { body: t.Object({ openingBalance: money() }) },
         )
         .get("/sessions/active", async ({ query, authUser, status }) => {
@@ -65,12 +77,25 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
         )
         .patch(
           "/sessions/:id/close",
-          async ({ params, body, authUser }) => {
+          async ({ params, body, authUser, request, server }) => {
             await assertOwner(database, authUser, params.id);
-            return financeService.closeSession(database, {
+            const closed = await financeService.closeSession(database, {
               ...body,
               sessionId: params.id,
             });
+            await audit(database, {
+              actorId: Number(authUser.id),
+              action: "cash.close",
+              entity: "cash_session",
+              entityId: params.id,
+              data: {
+                expected: closed.expectedBalance,
+                counted: closed.actualBalance,
+                difference: closed.difference,
+              },
+              ip: defaultClientIp(request, server),
+            });
+            return closed;
           },
           {
             params: idParams,
@@ -82,12 +107,21 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
         )
         .post(
           "/sessions/:id/transactions",
-          async ({ params, body, authUser }) => {
+          async ({ params, body, authUser, request, server }) => {
             await assertOwner(database, authUser, params.id);
-            return financeService.addTransaction(database, {
+            const result = await financeService.addTransaction(database, {
               ...body,
               sessionId: params.id,
             });
+            await audit(database, {
+              actorId: Number(authUser.id),
+              action: `cash.${body.type}`,
+              entity: "cash_session",
+              entityId: params.id,
+              data: { amount: body.amount, reason: body.reason },
+              ip: defaultClientIp(request, server),
+            });
+            return result;
           },
           {
             params: idParams,
@@ -100,9 +134,21 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
         )
         .post(
           "/reconciliations",
-          async ({ body, authUser }) => {
+          async ({ body, authUser, request, server }) => {
             await assertOwner(database, authUser, body.sessionId);
-            return financeService.createReconciliation(database, body);
+            const result = await financeService.createReconciliation(
+              database,
+              body,
+            );
+            await audit(database, {
+              actorId: Number(authUser.id),
+              action: "cash.count",
+              entity: "cash_session",
+              entityId: body.sessionId,
+              data: { difference: result.difference },
+              ip: defaultClientIp(request, server),
+            });
+            return result;
           },
           {
             body: t.Object({

@@ -54,6 +54,14 @@ export const coreService = {
     return user ?? null;
   },
 
+  getPasswordHash: async (db: DB, id: number) => {
+    const [user] = await db
+      .select({ passwordHash: coreUsers.passwordHash })
+      .from(coreUsers)
+      .where(eq(coreUsers.id, id));
+    return user?.passwordHash ?? null;
+  },
+
   isUserEnabled: async (db: DB, id: number) => {
     const [user] = await db
       .select({ enable: coreUsers.enable })

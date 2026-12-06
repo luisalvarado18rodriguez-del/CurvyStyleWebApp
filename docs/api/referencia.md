@@ -72,21 +72,63 @@ Todas las respuestas de error siguen esta estructura:
 }
 ```
 
-O en algunos casos de errores de servidor:
+Los `500` nunca incluyen detalles internos (tablas, constraints, SQL). Solo devuelven un id para buscar el error en el log:
 
 ```json
 {
-  "error": "Descripción del error"
+  "message": "Error interno del servidor",
+  "errorId": "5b1c0d0e-…"
 }
 ```
 
 | Código | Significado |
 |---|---|
-| `400` | Datos inválidos o faltantes |
+| `400` | Datos inválidos o faltantes (los cuerpos se validan con esquema) |
 | `401` | No autenticado / credenciales inválidas |
-| `403` | Cuenta inactiva |
-| `404` | Recurso no encontrado |
+| `403` | Cuenta inactiva o sin permiso (p. ej. vendedor en una ruta de admin) |
+| `404` | Recurso no encontrado (también una caja ajena, para no revelar que existe) |
+| `409` | Conflicto: stock insuficiente, caja no abierta o ya cerrada, registro duplicado |
+| `413` | Petición o imagen demasiado grande |
+| `429` | Demasiados intentos (incluye `Retry-After`) |
 | `500` | Error interno del servidor |
+
+La autenticación se comprueba antes que el cuerpo: sin token se recibe `401` y un vendedor en una ruta de admin recibe `403`, aunque el cuerpo sea inválido.
+
+---
+
+## Cambios de diciembre de 2026 (issues #4–#19)
+
+Resumen de lo que cambió para los clientes (web y móvil):
+
+- **Ventas** (`POST /sales`): cada ítem lleva solo `variantId` y `quantity`. El servidor toma el precio de la base de datos y calcula `subtotal` y `total`. Los pagos deben sumar exactamente el total, y los métodos con `requiresReference` exigen `reference`. La venta necesita **una caja abierta del vendedor** (si no la hay, `409`). Los pagos en efectivo suben el saldo esperado de esa caja. Respuesta: `{ success, orderId, cashSessionId, subtotal, discount, total }`.
+- **Métodos de pago**: ahora incluyen `kind` (`cash`, `yape`, `card`, `other`). El arqueo agrupa por `kind`, no por nombre.
+- **Caja**:
+  - `GET /finance/sessions/:id` devuelve la sesión, sus movimientos, los totales de ventas por `kind` y el último arqueo.
+  - Una sola caja abierta por usuario.
+  - No se puede cerrar dos veces.
+  - No se puede registrar un egreso mayor al efectivo de la caja.
+  - El arqueo compara el efectivo contado con el saldo esperado de la caja.
+- **Inventario**:
+  - Crear, editar, borrar, `adjust-stock` y `upload-image` son solo de admin.
+  - Al editar un producto (`PUT /inventory/:id`), `variants` actualiza las que traen `id`, crea las nuevas y desactiva las que faltan. El stock no se toca: se cambia con `adjust-stock`.
+  - Los ajustes y el stock inicial aparecen en `/history/movements` (tipos `ADJUSTMENT` e `INITIAL`).
+- **Reportes de diferencia**:
+  - `POST /inventory/reports` `{ variantId, countedStock, reason, note? }` (cualquier usuario).
+  - `GET /inventory/reports?status=` (el vendedor ve solo los suyos).
+  - `PATCH /inventory/reports/:id` `{ action: "approve" | "reject", note? }` (admin). Al aprobar se aplica la diferencia reportada.
+- **Imágenes**: solo JPG, PNG o WEBP reales (se revisan los primeros bytes) de hasta 2 MB. `/files/*` envía `nosniff` y descarga lo que no sea imagen.
+- **Usuarios**:
+  - `PUT /users/:id` acepta solo `email`, `fullName`, `password`, `role` y `enable`. El id sale de la URL.
+  - `DELETE /users/:id` desactiva, no borra.
+  - Cambiar el rol cierra las sesiones del usuario.
+  - Un admin no puede desactivarse ni quitarse el rol a sí mismo.
+  - Contraseñas de 8 caracteres o más.
+- **Cambiar la contraseña propia**: `PUT /users/me/password` `{ currentPassword, newPassword }` (cualquier usuario). Cierra las demás sesiones.
+- **Auth**:
+  - `verify-token` ya no devuelve `token`.
+  - Si el cliente envía `X-Session-Transport: cookie` (el web), el refresh token va en una cookie `HttpOnly` (`cs_refresh`, `Path=/auth`) y no en el cuerpo. `POST /auth/refresh` lo lee de la cookie. La app móvil sigue recibiéndolo en el cuerpo.
+  - Las contraseñas usan PBKDF2 con 600 000 iteraciones. Los hashes viejos se actualizan en el siguiente login.
+- **Auditoría**: `GET /audit?limit&offset&action&actorId` (admin) lista logins (también los fallidos), cambios de usuarios, productos, ajustes, reportes y movimientos de caja.
 
 ---
 
@@ -277,10 +319,11 @@ Verifica que un access token sea válido. Devuelve los datos actuales del usuari
     "email": "admin@curvystyle.com",
     "fullName": "Administrador",
     "role": "admin"
-  },
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
 }
 ```
+
+No emite un token nuevo: renovar es solo con `POST /auth/refresh` y el refresh token.
 
 **Respuesta `401` — Token inválido/expirado o sesión revocada:**
 ```json

@@ -6,10 +6,22 @@ import {
 } from "../../core/segurity/password";
 
 describe("generarContrasena", () => {
-  it("returns a string of the requested length", () => {
+  it("returns a string of the requested length, never under 8", () => {
     expect(generarContrasena(8)).toHaveLength(8);
     expect(generarContrasena(16)).toHaveLength(16);
-    expect(generarContrasena(1)).toHaveLength(1);
+    expect(generarContrasena(1)).toHaveLength(8);
+  });
+
+  it("does not use Math.random", () => {
+    const original = Math.random;
+    Math.random = () => {
+      throw new Error("Math.random no debe usarse");
+    };
+    try {
+      expect(generarContrasena(12)).toHaveLength(12);
+    } finally {
+      Math.random = original;
+    }
   });
 
   it("only uses characters from the allowed set", () => {

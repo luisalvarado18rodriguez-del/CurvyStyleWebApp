@@ -44,8 +44,10 @@ const fail = async (): Promise<never> => {
 const downCache: CacheClient = { get: fail, set: fail, del: fail, incr: fail };
 
 let handle: (request: Request) => Promise<Response>;
+// Tests have no socket, so the client IP comes from a test-only header.
+const testIp = (request: Request) => request.headers.get("x-test-ip");
 const useCache = (cache: CacheClient) => {
-  const app = createApp(getDb(), noStorage, cache);
+  const app = createApp(getDb(), noStorage, cache, { clientIp: testIp });
   handle = (incoming) => app.handle(incoming);
 };
 const post = (path: string, body: unknown, headers = {}) =>
@@ -281,20 +283,146 @@ describe("rate limiting", () => {
     expect(await blocked.json()).toHaveProperty("message");
   });
 
+  it("upgrades a legacy password hash on login", async () => {
+    const { hashPassword } = await import("../../core/password");
+    const [, , salt, hash] = (await hashPassword(PASSWORD, 100_000)).split("$");
+    await insertTestUserWithPassword("ignored", {
+      email: "legacy@cs.pe",
+      passwordHash: `${salt}:${hash}`,
+    });
+    expect(
+      (await post("/auth/login", { email: "legacy@cs.pe", password: PASSWORD }))
+        .status,
+    ).toBe(200);
+    const [row] = await getDb()
+      .select({ passwordHash: coreUsers.passwordHash })
+      .from(coreUsers)
+      .where(eq(coreUsers.email, "legacy@cs.pe"));
+    expect(row.passwordHash.startsWith("pbkdf2_sha256$600000$")).toBe(true);
+  });
+
   it("limits refresh attempts too", async () => {
     for (let attempt = 0; attempt < 10; attempt++)
       expect((await refresh("sid.secreto")).status).toBe(401);
     expect((await refresh("sid.secreto")).status).toBe(429);
   });
 
-  it("fails open when the cache is unavailable", async () => {
+  it("keeps limiting in memory when the cache is unavailable", async () => {
     useCache(downCache);
     await insertTestUserWithPassword(PASSWORD, { email: "j@cs.pe" });
-    for (let attempt = 0; attempt < 11; attempt++)
-      expect(
-        (await post("/auth/login", { email: "j@cs.pe", password: "mal" }))
-          .status,
-      ).toBe(401);
+    const attempt = () =>
+      post("/auth/login", { email: "j@cs.pe", password: "mal" });
+    for (let i = 0; i < 10; i++) expect((await attempt()).status).toBe(401);
+    expect((await attempt()).status).toBe(429);
+  });
+
+  it("applies a global per-IP limit to every route", async () => {
+    const hit = (ip: string) =>
+      handle(
+        new Request("http://localhost/", { headers: { "x-test-ip": ip } }),
+      );
+    for (let i = 0; i < 300; i++)
+      expect((await hit("203.0.113.77")).status).toBe(200);
+    expect((await hit("203.0.113.77")).status).toBe(429);
+    expect((await hit("203.0.113.78")).status).toBe(200);
+  });
+
+  it("does not lock the real user out from another IP", async () => {
+    await insertTestUserWithPassword(PASSWORD, { email: "m@cs.pe" });
+    for (let i = 0; i < 11; i++)
+      await post(
+        "/auth/login",
+        { email: "m@cs.pe", password: "mal" },
+        { "x-test-ip": "203.0.113.9" },
+      );
+    const legit = await post(
+      "/auth/login",
+      { email: "m@cs.pe", password: PASSWORD },
+      { "x-test-ip": "198.51.100.7" },
+    );
+    expect(legit.status).toBe(200);
+  });
+
+  it("limits one IP that rotates emails", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i++)
+      statuses.push(
+        (
+          await post(
+            "/auth/login",
+            { email: `x${i}@cs.pe`, password: "mal" },
+            { "x-test-ip": "203.0.113.50" },
+          )
+        ).status,
+      );
+    expect(statuses.slice(0, 30).every((s) => s === 401)).toBe(true);
+    expect(statuses[30]).toBe(429);
+    const other = await post(
+      "/auth/login",
+      { email: "x0@cs.pe", password: "mal" },
+      { "x-test-ip": "203.0.113.51" },
+    );
+    expect(other.status).toBe(401);
+  });
+});
+
+describe("web refresh cookie (M8)", () => {
+  const asWeb = { "x-session-transport": "cookie" };
+  const cookieOf = (response: Response) =>
+    (response.headers.get("set-cookie") ?? "").split(";")[0];
+
+  it("keeps the refresh token out of the body and in an HttpOnly cookie", async () => {
+    await insertTestUserWithPassword(PASSWORD, { email: "web@cs.pe" });
+    const response = await post(
+      "/auth/login",
+      { email: "web@cs.pe", password: PASSWORD },
+      asWeb,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Partial<SessionBody>;
+    expect(body.token).toBeString();
+    expect(body.refreshToken).toBeUndefined();
+    const header = response.headers.get("set-cookie") ?? "";
+    expect(header).toContain("HttpOnly");
+    expect(header).toContain("Path=/auth");
+    expect(header).toContain("SameSite=Strict");
+
+    const renewed = await post(
+      "/auth/refresh",
+      {},
+      {
+        ...asWeb,
+        Cookie: cookieOf(response),
+      },
+    );
+    expect(renewed.status).toBe(200);
+    expect(
+      ((await renewed.json()) as Partial<SessionBody>).refreshToken,
+    ).toBeUndefined();
+    expect(cookieOf(renewed)).not.toBe(cookieOf(response));
+    // The rotated-out cookie is now a reused token.
+    const reused = await post(
+      "/auth/refresh",
+      {},
+      {
+        ...asWeb,
+        Cookie: cookieOf(response),
+      },
+    );
+    expect(reused.status).toBe(401);
+  });
+
+  it("clears the cookie on logout", async () => {
+    await insertTestUserWithPassword(PASSWORD, { email: "web2@cs.pe" });
+    const session = (await (
+      await post(
+        "/auth/login",
+        { email: "web2@cs.pe", password: PASSWORD },
+        asWeb,
+      )
+    ).json()) as SessionBody;
+    const out = await post("/auth/logout", {}, bearer(session.token));
+    expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 });
 

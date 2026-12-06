@@ -10,7 +10,7 @@ export function createPool(
   max = configServer.db.maxPoolSize,
   searchPath?: string,
 ): SQL {
-  const { host, port, name, user, password } = configServer.db;
+  const { host, port, name, user, password, ssl } = configServer.db;
   return new SQL({
     hostname: host,
     port,
@@ -20,7 +20,7 @@ export function createPool(
     max,
     idleTimeout: 20,
     connectionTimeout: 10,
-    ssl: false,
+    ssl: ssl ? "require" : false,
     connection: searchPath ? { search_path: searchPath } : undefined,
   });
 }
