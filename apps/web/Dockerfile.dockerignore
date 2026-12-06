@@ -1,0 +1,18 @@
+# BuildKit usa este archivo en lugar del .dockerignore de la raíz (que excluye apps/web/src).
+# Se excluye todo y se re-incluye solo lo que necesita el build de la web.
+*
+
+# Manifiestos para `bun install --frozen-lockfile`
+!package.json
+!bun.lock
+!bunfig.toml
+!apps/*/package.json
+
+# Código de la web
+!apps/web
+
+# Excepciones (deben ir después de las re-inclusiones)
+**/node_modules
+**/.env*
+**/dist
+**/.turbo
