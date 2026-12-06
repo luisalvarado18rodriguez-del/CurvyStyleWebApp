@@ -8,15 +8,28 @@ function booleanEnv(value: string | undefined, fallback: boolean): boolean {
 }
 
 const env = process.env;
-for (const name of [
-  "JWT_SECRET",
-  "DB_HOST",
-  "DB_NAME",
-  "DB_USER",
-  "DB_PASSWORD",
-] as const) {
-  if (env.NODE_ENV === "production" && !env[name])
-    throw new Error(`Falta ${name}`);
+
+// Secure by default: only an explicit development or test run may fall back
+// to local defaults. An unset NODE_ENV is treated like production.
+const isLocalRun = env.NODE_ENV === "development" || env.NODE_ENV === "test";
+const DEV_JWT_SECRET = "curvystyle-development-only-secret";
+const PLACEHOLDER_JWT_SECRETS = new Set([
+  DEV_JWT_SECRET,
+  "replace-with-a-long-random-secret",
+]);
+const MIN_JWT_SECRET_LENGTH = 32;
+
+if (!isLocalRun) {
+  for (const name of ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"] as const)
+    if (!env[name]) throw new Error(`Falta ${name}`);
+  const secret = env.JWT_SECRET ?? "";
+  if (
+    secret.length < MIN_JWT_SECRET_LENGTH ||
+    PLACEHOLDER_JWT_SECRETS.has(secret)
+  )
+    throw new Error(
+      `JWT_SECRET inválido: usa un valor aleatorio de al menos ${MIN_JWT_SECRET_LENGTH} caracteres (openssl rand -hex 32)`,
+    );
 }
 
 const timezone = env.TZ || "America/Lima";
@@ -31,7 +44,7 @@ export const configServer = {
     domainFrontend: env.DOMAIN_FRONTEND || "http://localhost:5003",
   },
   auth: {
-    jwtSecret: env.JWT_SECRET || "curvystyle-development-only-secret",
+    jwtSecret: env.JWT_SECRET || DEV_JWT_SECRET,
     accessExpireIn: numberEnv(env.JWT_ACCESS_EXPIRE_IN, 900),
     refreshExpireIn: numberEnv(env.JWT_REFRESH_EXPIRE_IN, 604800),
   },

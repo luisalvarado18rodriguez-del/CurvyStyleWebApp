@@ -2,7 +2,7 @@
   "name": "cs-api",
   "version": "1.0.0",
   "scripts": {
-    "dev": "bun run --watch src/server.ts",
+    "dev": "NODE_ENV=development bun run --watch src/server.ts",
     "start": "bun run src/server.ts",
     "build": "bunx tsc --noEmit",
     "test": "bun test",
