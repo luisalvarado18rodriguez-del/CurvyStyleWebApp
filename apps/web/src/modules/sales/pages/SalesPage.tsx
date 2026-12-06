@@ -22,6 +22,7 @@ import {
   
   App,
   Avatar,
+  Alert,
   
   
 } from 'antd';
@@ -44,8 +45,10 @@ import {
 
 import { inventoryService } from '../../inventory/services/inventoryService';
 import { salesService } from '../services/salesService';
+import { Link } from 'react-router-dom';
 import { Product, ProductVariant } from '../../../types';
-import { useAuth } from '../../../context/AuthContext';
+import { cashService, type CashSession } from '../../cash/services/cashService';
+import { imageSrc } from '../../../lib/images';
 
 const { Title, Text } = Typography;
 
@@ -57,7 +60,8 @@ interface CartItem extends ProductVariant {
 
 export const SalesPage = () => {
   const { message: msg, modal } = App.useApp();
-  const { user } = useAuth();
+  // Sales need an open cash session of the seller (the API refuses otherwise).
+  const [cashSession, setCashSession] = useState<CashSession | null | undefined>(undefined);
   
   // States
   const [inventory, setInventory] = useState<Product[]>([]);
@@ -85,19 +89,22 @@ export const SalesPage = () => {
     return cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   }, [cart]);
 
+  // In cents, so 0.1 + 0.2 never leaves a stray fraction.
   const pendingAmount = useMemo(() => {
-    const totalPaid = activePayments.reduce((acc, p) => acc + p.amount, 0);
-    return Math.max(0, cartTotal - totalPaid);
+    const paidCents = activePayments.reduce((acc, p) => acc + Math.round(p.amount * 100), 0);
+    return Math.max(0, Math.round(cartTotal * 100) - paidCents) / 100;
   }, [activePayments, cartTotal]);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [inv, methods] = await Promise.all([
+      const [inv, methods, session] = await Promise.all([
         inventoryService.getInventory(),
-        salesService.getPaymentMethods()
+        salesService.getPaymentMethods(),
+        cashService.getActiveSession(),
       ]);
       setInventory(inv);
+      setCashSession(session);
       setPaymentMethods(methods);
       if (methods.length > 0) setSelectedPaymentMethod(methods[0].id);
     } catch (error) {
@@ -172,14 +179,17 @@ export const SalesPage = () => {
   const handleAddPayment = () => {
     if (!selectedPaymentMethod) return;
     if (currentPaymentAmount <= 0) return msg.warning('Ingresa un monto válido');
-    if (currentPaymentAmount > (pendingAmount + 0.01)) return msg.warning('El monto supera el total pendiente');
+    const amount = Math.round(currentPaymentAmount * 100) / 100;
+    if (amount > pendingAmount) return msg.warning('El monto supera el total pendiente');
 
     const method = paymentMethods.find(m => m.id === selectedPaymentMethod);
+    if (method.requiresReference && !paymentReference.trim())
+      return msg.warning(`${method.name} requiere el número de operación`);
     setActivePayments(prev => [...prev, {
       methodId: method.id,
       methodName: method.name,
-      amount: currentPaymentAmount,
-      reference: paymentReference
+      amount,
+      reference: paymentReference.trim() || undefined
     }]);
 
     setPaymentReference('');
@@ -191,19 +201,16 @@ export const SalesPage = () => {
   };
 
   const handleProcessSale = async () => {
-    if (pendingAmount > 0.01) return msg.error('Aún falta cobrar S/ ' + pendingAmount.toFixed(2));
+    if (pendingAmount > 0) return msg.error('Aún falta cobrar S/ ' + pendingAmount.toFixed(2));
     
     try {
       setSubmitting(true);
-      const saleData = {
-        userId: user?.id,
-        subtotal: cartTotal,
-        total: cartTotal,
-        items: cart.map(i => ({ variantId: i.id, quantity: i.quantity, unitPrice: i.price, totalPrice: i.price * i.quantity })),
-        payments: activePayments.map(p => ({ methodId: p.methodId, amount: p.amount, reference: p.reference }))
-      };
-      const res = await salesService.processSale(saleData);
-      modal.success({ title: '¡Venta Exitosa!', content: `Orden #${res.orderId} procesada exitosamente.`, onOk: () => resetSale() });
+      // Prices and totals are computed by the API from the database.
+      const res = await salesService.processSale({
+        items: cart.map(i => ({ variantId: i.id, quantity: i.quantity })),
+        payments: activePayments.map(p => ({ methodId: p.methodId, amount: p.amount, reference: p.reference })),
+      });
+      modal.success({ title: '¡Venta Exitosa!', content: `Orden #${res.orderId} por S/ ${res.total.toFixed(2)} registrada.`, onOk: () => resetSale() });
     } catch (error: any) {
       msg.error(error.message);
     } finally {
@@ -255,7 +262,7 @@ export const SalesPage = () => {
                   <Card
                     hoverable className="glass-card catalog-card"
                     cover={<div style={{ height: '140px', background: '#fcf6f4', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                      {product.imageUrl ? <img src={product.imageUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <SkinOutlined style={{ fontSize: '40px', color: '#D9C5BD' }} />}
+                      {product.imageUrl ? <img src={imageSrc(product.imageUrl)} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <SkinOutlined style={{ fontSize: '40px', color: '#D9C5BD' }} />}
                     </div>}
                     onClick={() => setSizeModalProduct(product)}
                     style={{ borderRadius: '16px', overflow: 'hidden', border: 'none' }}
@@ -283,7 +290,7 @@ export const SalesPage = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {cart.map(item => (
                   <div key={item.id} style={{ padding: '12px', background: '#fff', borderRadius: '12px', border: '1px solid #f0f0f0', display: 'flex', gap: '12px' }}>
-                    <Avatar shape="square" size={48} src={item.imageUrl} icon={<SkinOutlined />} />
+                    <Avatar shape="square" size={48} src={imageSrc(item.imageUrl)} icon={<SkinOutlined />} />
                     <div style={{ flex: 1 }}>
                       <Text strong style={{ display: 'block', fontSize: '13px' }}>{item.productName}</Text>
                       <Tag color="gold" style={{ fontSize: '10px' }}>Talla {item.size}</Tag>
@@ -303,12 +310,21 @@ export const SalesPage = () => {
           </div>
 
           <div style={{ padding: '24px', background: '#fff', borderTop: '1px solid #f0f0f0' }}>
+            {cashSession === null && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: '16px', borderRadius: '12px' }}
+                title="Tu caja está cerrada"
+                description={<>Abre tu caja para poder cobrar. <Link to="/cash">Ir a Caja</Link></>}
+              />
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
               <Title level={4} style={{ margin: 0 }}>Total</Title>
               <Title level={3} style={{ margin: 0, color: '#6C4947' }}>S/ {cartTotal.toFixed(2)}</Title>
             </div>
             <Button 
-              type="primary" size="large" block disabled={cart.length === 0}
+              type="primary" size="large" block disabled={cart.length === 0 || !cashSession}
               onClick={() => setIsCheckoutModalOpen(true)}
               style={{ height: '60px', borderRadius: '16px', fontWeight: 700, fontSize: '18px' }}
             >
@@ -394,7 +410,7 @@ export const SalesPage = () => {
 
         <Button 
           type="primary" size="large" block 
-          disabled={pendingAmount > 0.01} 
+          disabled={pendingAmount > 0} 
           loading={submitting} 
           onClick={handleProcessSale}
           style={{ height: '64px', borderRadius: '18px', fontSize: '18px', fontWeight: 700, marginTop: '24px', boxShadow: '0 8px 20px rgba(108,73,71,0.2)' }}

@@ -92,8 +92,8 @@ export const UsersPage = () => {
       }
       setIsModalOpen(false);
       fetchUsers();
-    } catch (error) {
-      message.error('Error al guardar usuario');
+    } catch (error: any) {
+      message.error(error.message || 'Error al guardar usuario');
     } finally {
       setLoading(false);
     }
@@ -101,11 +101,12 @@ export const UsersPage = () => {
 
   const handleDelete = async (id: number) => {
     try {
+      // The API deactivates the account; its sales history stays intact.
       await userService.deleteUser(id);
-      message.success('Empleado eliminado de la lista');
+      message.success('Empleado desactivado. Se cerraron sus sesiones.');
       fetchUsers();
-    } catch (error) {
-      message.error('Error al eliminar usuario');
+    } catch (error: any) {
+      message.error(error.message || 'Error al desactivar usuario');
     }
   };
 
@@ -295,11 +296,14 @@ export const UsersPage = () => {
                 <Form.Item
                   name="password"
                   noStyle
-                  rules={[{ required: true, message: 'Asigna una contraseña inicial' }]}
+                  rules={[
+                    { required: true, message: 'Asigna una contraseña inicial' },
+                    { min: 8, message: 'Mínimo 8 caracteres' },
+                  ]}
                 >
                   <Input.Password
                     prefix={<UnlockOutlined />}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 8 caracteres"
                     style={{ flex: 1 }}
                     maxLength={50}
                     showCount

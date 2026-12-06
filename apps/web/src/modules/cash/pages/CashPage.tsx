@@ -1,186 +1,325 @@
-import { useState } from 'react';
-import { 
-  Card, 
-  Typography, 
-  Row, 
-  Col, 
-  Statistic, 
-  Button, 
-  Table, 
-  Tag, 
-  Space, 
-  InputNumber, 
-  Form,
+import { useEffect, useState } from 'react';
+import {
+  Alert,
   App,
-  Divider
+  Button,
+  Card,
+  Col,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  List,
+  Row,
+  Segmented,
+  Space,
+  Spin,
+  Statistic,
+  Table,
+  Tag,
+  Typography,
 } from 'antd';
-import { 
-  HistoryOutlined, 
-  LockOutlined, 
-  UnlockOutlined,
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
   CheckCircleOutlined,
-  WarningOutlined
+  HistoryOutlined,
+  LockOutlined,
+  UnlockOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
-
+import dayjs from 'dayjs';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  cashService,
+  type CashSession,
+  type CountResult,
+  type SessionDetail,
+} from '../services/cashService';
 
 const { Title, Text } = Typography;
+const soles = (value: number | null | undefined) => `S/ ${Number(value ?? 0).toFixed(2)}`;
+
+const DifferenceText = ({ value }: { value: number }) =>
+  value === 0 ? (
+    <Text type="success"><CheckCircleOutlined /> Cuadrado</Text>
+  ) : (
+    <Text type={value < 0 ? 'danger' : 'warning'}>
+      <WarningOutlined /> {value > 0 ? '+' : ''}{soles(value)}
+    </Text>
+  );
 
 export const CashPage = () => {
-  const { message } = App.useApp();
-  const [isSessionOpen, setIsSessionOpen] = useState(true);
-  const [actualBalance, setActualBalance] = useState<number | null>(null);
+  const { message, modal } = App.useApp();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<SessionDetail | null>(null);
+  const [history, setHistory] = useState<CashSession[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [countResult, setCountResult] = useState<CountResult | null>(null);
+  const [openForm] = Form.useForm();
+  const [movementForm] = Form.useForm();
+  const [countForm] = Form.useForm();
 
-  // Mock data
-  const sessionInfo = {
-    openingTime: '2024-03-24 08:30 AM',
-    openingBalance: 200.00,
-    expectedSales: 1050.40,
-    totalExpected: 1250.40
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [active, sessions] = await Promise.all([
+        cashService.getActiveSession(),
+        cashService.getSessions(),
+      ]);
+      setDetail(active ? await cashService.getSessionDetail(active.id) : null);
+      setHistory(sessions);
+    } catch (error: any) {
+      message.error(error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const history = [
-    { key: '1', date: '2024-03-23', opening: 200, closing: 1450, expected: 1450, diff: 0, status: 'close' },
-    { key: '2', date: '2024-03-22', opening: 200, closing: 1120, expected: 1125, diff: -5, status: 'close' },
-  ];
+  useEffect(() => {
+    void load();
+  }, []);
 
-  const handleCloseSession = () => {
-    if (actualBalance === null) {
-      message.warning('Por favor, ingresa el saldo real contado en caja.');
-      return;
+  const run = async (action: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    try {
+      await action();
+      message.success(success);
+      await load();
+      return true;
+    } catch (error: any) {
+      message.error(error.message);
+      return false;
+    } finally {
+      setBusy(false);
     }
-    const diff = actualBalance - sessionInfo.totalExpected;
-    if (Math.abs(diff) > 0) {
-      message.info(`Sesión cerrada con una diferencia de S/ ${diff.toFixed(2)}`);
-    } else {
-      message.success('Sesión cerrada con éxito. Caja cuadrada.');
-    }
-    setIsSessionOpen(false);
   };
 
-  const columns = [
-    { title: 'Fecha', dataIndex: 'date', key: 'date' },
-    { title: 'Apertura', dataIndex: 'opening', key: 'opening', render: (val: number) => `S/ ${val.toFixed(2)}` },
-    { title: 'Cierre Real', dataIndex: 'closing', key: 'closing', render: (val: number) => `S/ ${val.toFixed(2)}` },
-    { 
-      title: 'Diferencia', 
-      dataIndex: 'diff', 
-      key: 'diff',
-      render: (diff: number) => (
-        <Text type={diff < 0 ? 'danger' : (diff > 0 ? 'warning' : 'success')}>
-          {diff === 0 ? 'Cuadrado' : `S/ ${diff.toFixed(2)}`}
-        </Text>
-      )
+  const openSession = (values: { openingBalance: number }) =>
+    run(() => cashService.openSession(values.openingBalance), 'Caja abierta');
+
+  const addMovement = async (values: { type: 'ingreso' | 'egreso'; amount: number; reason: string }) => {
+    if (!detail) return;
+    if (await run(() => cashService.addTransaction(detail.session.id, values), 'Movimiento registrado'))
+      movementForm.resetFields();
+  };
+
+  const count = async () => {
+    if (!detail) return;
+    const values = await countForm.validateFields();
+    setBusy(true);
+    try {
+      setCountResult(
+        await cashService.count({ sessionId: detail.session.id, ...values }),
+      );
+    } catch (error: any) {
+      message.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const close = async () => {
+    if (!detail) return;
+    const { countedCash, observation } = await countForm.validateFields();
+    const difference = Math.round((countedCash - detail.session.expectedBalance) * 100) / 100;
+    modal.confirm({
+      title: 'Cerrar caja',
+      content: (
+        <>
+          Efectivo esperado {soles(detail.session.expectedBalance)}, contado {soles(countedCash)}.{' '}
+          <DifferenceText value={difference} />
+          <br />Después de cerrar no podrás vender hasta abrir otra caja.
+        </>
+      ),
+      okText: 'Cerrar caja',
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        if (await run(() => cashService.closeSession(detail.session.id, countedCash, observation), 'Caja cerrada')) {
+          countForm.resetFields();
+          setCountResult(null);
+        }
+      },
+    });
+  };
+
+  const historyColumns = [
+    ...(isAdmin ? [{ title: 'Vendedor', dataIndex: 'userName', key: 'userName' }] : []),
+    { title: 'Apertura', dataIndex: 'openedAt', key: 'openedAt', render: (d: string) => dayjs(d).format('DD/MM HH:mm') },
+    { title: 'Esperado', dataIndex: 'expectedBalance', key: 'expected', render: soles },
+    { title: 'Contado', dataIndex: 'actualBalance', key: 'actual', render: (v: number | null) => (v === null ? '—' : soles(v)) },
+    {
+      title: 'Diferencia',
+      dataIndex: 'difference',
+      key: 'difference',
+      render: (v: number | null, row: CashSession) => (row.status === 'open' || v === null ? '—' : <DifferenceText value={v} />),
     },
-    { 
-      title: 'Estado', 
-      dataIndex: 'status', 
+    {
+      title: 'Estado',
+      dataIndex: 'status',
       key: 'status',
-      render: () => <Tag color="default">CERRADO</Tag>
+      render: (s: string) => <Tag color={s === 'open' ? 'success' : 'default'}>{s === 'open' ? 'ABIERTA' : 'CERRADA'}</Tag>,
     },
   ];
+
+  if (loading)
+    return <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>;
+
+  const session = detail?.session;
+  const movementsIn = detail?.transactions.filter((t) => t.type === 'ingreso').reduce((s, t) => s + t.amount, 0) ?? 0;
+  const movementsOut = detail?.transactions.filter((t) => t.type === 'egreso').reduce((s, t) => s + t.amount, 0) ?? 0;
 
   return (
-    <div className="cash-container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+    <div className="cash-container page-transition">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', gap: 16, flexWrap: 'wrap' }}>
         <div>
-          <Title level={2} style={{ margin: 0, fontWeight: 700 }}>Arqueo de Caja</Title>
-          <Text type="secondary">Control de ingresos y cierre de jornada.</Text>
+          <Title level={2} style={{ margin: 0, fontWeight: 700 }}>Caja</Title>
+          <Text type="secondary">Apertura, movimientos, arqueo y cierre de tu caja.</Text>
         </div>
-        {isSessionOpen ? (
-          <Tag color="success" icon={<UnlockOutlined />}>SESIÓN ABIERTA</Tag>
+        {session ? (
+          <Tag color="success" icon={<UnlockOutlined />}>ABIERTA DESDE {dayjs(session.openedAt).format('HH:mm')}</Tag>
         ) : (
-          <Tag color="error" icon={<LockOutlined />}>SESIÓN CERRADA</Tag>
+          <Tag color="default" icon={<LockOutlined />}>CERRADA</Tag>
         )}
       </div>
 
       <Row gutter={[24, 24]}>
         <Col lg={16} xs={24}>
-          <Card className="glass-card" variant="borderless" title="Resumen de Sesión Actual">
-            <Row gutter={[16, 16]}>
-              <Col span={8}>
-                <Statistic title="Saldo Inicial" value={sessionInfo.openingBalance} precision={2} prefix="S/" />
-              </Col>
-              <Col span={8}>
-                <Statistic title="Ventas Acumuladas" value={sessionInfo.expectedSales} precision={2} prefix="S/" />
-              </Col>
-              <Col span={8}>
-                <Statistic 
-                  title="Total Esperado" 
-                  value={sessionInfo.totalExpected} 
-                  precision={2} 
-                  prefix="S/" 
-                  styles={{ content: { color: '#6C4947', fontWeight: 700 } }}
-                />
-              </Col>
-            </Row>
-            
-            <Divider />
-            
-            {isSessionOpen ? (
-              <Form layout="vertical" style={{ marginTop: '24px' }}>
-                <Title level={5}>Cierre de Caja</Title>
-                <Text type="secondary" style={{ display: 'block', marginBottom: '16px' }}>
-                  Cuenta el efectivo físico en caja e ingresa el monto total.
-                </Text>
-                <Row gutter={16} align="bottom">
-                  <Col span={12}>
-                    <Form.Item label="Monto Real Contado">
-                      <InputNumber 
-                        style={{ width: '100%' }} 
-                        size="large" 
-                        prefix="S/" 
-                        onChange={(val) => setActualBalance(val as number)}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col span={12}>
-                    <Button 
-                      type="primary" 
-                      block 
-                      size="large" 
-                      onClick={handleCloseSession}
-                      style={{ marginBottom: '24px' }}
-                    >
-                      Cerrar Sesión Hoy
-                    </Button>
+          {!session || !detail ? (
+            <Card className="glass-card" variant="borderless" title="Abrir caja">
+              <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+                Cuenta el efectivo con el que empiezas (el sencillo) y ábrela para poder vender.
+              </Text>
+              <Form form={openForm} layout="inline" onFinish={openSession} initialValues={{ openingBalance: 0 }}>
+                <Form.Item name="openingBalance" rules={[{ required: true, message: 'Ingresa el monto' }]}>
+                  <InputNumber size="large" prefix="S/" min={0} precision={2} style={{ width: 200 }} />
+                </Form.Item>
+                <Button type="primary" size="large" htmlType="submit" loading={busy}>Abrir caja</Button>
+              </Form>
+            </Card>
+          ) : (
+            <Space orientation="vertical" size={24} style={{ width: '100%' }}>
+              <Card className="glass-card" variant="borderless" title="Resumen">
+                <Row gutter={[16, 16]}>
+                  <Col xs={12} md={6}><Statistic title="Saldo inicial" value={session.openingBalance} precision={2} prefix="S/" /></Col>
+                  <Col xs={12} md={6}><Statistic title="Ventas en efectivo" value={detail.totals.cash} precision={2} prefix="S/" /></Col>
+                  <Col xs={12} md={6}><Statistic title="Ingresos − egresos" value={movementsIn - movementsOut} precision={2} prefix="S/" /></Col>
+                  <Col xs={12} md={6}>
+                    <Statistic title="Efectivo esperado" value={session.expectedBalance} precision={2} prefix="S/" styles={{ content: { color: '#6C4947', fontWeight: 700 } }} />
                   </Col>
                 </Row>
-                {actualBalance !== null && (
-                  <div style={{ padding: '16px', background: 'rgba(108, 73, 71, 0.05)', borderRadius: '8px' }}>
-                    <Space>
-                      {actualBalance === sessionInfo.totalExpected ? (
-                        <CheckCircleOutlined style={{ color: '#8B9467' }} />
-                      ) : (
-                        <WarningOutlined style={{ color: '#A63D40' }} />
-                      )}
-                      <Text strong>
-                        Diferencia: S/ {(actualBalance - sessionInfo.totalExpected).toFixed(2)}
-                      </Text>
-                    </Space>
-                  </div>
+                <Text type="secondary" style={{ display: 'block', marginTop: 16 }}>
+                  {detail.sales.count} venta{detail.sales.count === 1 ? '' : 's'} por {soles(detail.sales.total)} · Yape/Plin {soles(detail.totals.yape)} · Tarjeta {soles(detail.totals.card)}
+                </Text>
+              </Card>
+
+              <Card className="glass-card" variant="borderless" title="Ingreso o egreso de efectivo">
+                <Form form={movementForm} layout="vertical" onFinish={addMovement} initialValues={{ type: 'egreso' }}>
+                  <Row gutter={12}>
+                    <Col xs={24} md={7}>
+                      <Form.Item name="type" label="Tipo">
+                        <Segmented block options={[{ label: 'Egreso', value: 'egreso' }, { label: 'Ingreso', value: 'ingreso' }]} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="amount" label="Monto" rules={[{ required: true, message: 'Monto' }]}>
+                        <InputNumber prefix="S/" min={0.01} precision={2} style={{ width: '100%' }} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="reason" label="Motivo" rules={[{ required: true, message: 'Motivo' }]}>
+                        <Input maxLength={200} placeholder="Ej. Pago de movilidad" />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={3} style={{ display: 'flex', alignItems: 'end' }}>
+                      <Form.Item style={{ width: '100%' }}>
+                        <Button htmlType="submit" block loading={busy}>Registrar</Button>
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                </Form>
+                <List
+                  size="small"
+                  dataSource={detail.transactions}
+                  locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Sin movimientos" /> }}
+                  renderItem={(t) => (
+                    <List.Item>
+                      <Space>
+                        {t.type === 'ingreso' ? <ArrowUpOutlined style={{ color: '#52c41a' }} /> : <ArrowDownOutlined style={{ color: '#f5222d' }} />}
+                        <Text>{t.reason}</Text>
+                        <Text type="secondary" style={{ fontSize: 12 }}>{dayjs(t.createdAt).format('HH:mm')}</Text>
+                      </Space>
+                      <Text strong>{t.type === 'egreso' ? '−' : '+'}{soles(t.amount)}</Text>
+                    </List.Item>
+                  )}
+                />
+              </Card>
+
+              <Card className="glass-card" variant="borderless" title="Arqueo y cierre">
+                <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+                  Cuenta el efectivo del cajón y revisa lo cobrado por Yape/Plin y tarjeta.
+                </Text>
+                <Form form={countForm} layout="vertical" initialValues={{ countedYape: detail.totals.yape, countedCard: detail.totals.card }}>
+                  <Row gutter={12}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="countedCash" label="Efectivo contado" rules={[{ required: true, message: 'Ingresa el efectivo' }]}>
+                        <InputNumber prefix="S/" min={0} precision={2} size="large" style={{ width: '100%' }} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={12} md={8}>
+                      <Form.Item name="countedYape" label="Yape/Plin" rules={[{ required: true }]}>
+                        <InputNumber prefix="S/" min={0} precision={2} size="large" style={{ width: '100%' }} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={12} md={8}>
+                      <Form.Item name="countedCard" label="Tarjeta" rules={[{ required: true }]}>
+                        <InputNumber prefix="S/" min={0} precision={2} size="large" style={{ width: '100%' }} />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <Form.Item name="observation" label="Observación (opcional)">
+                    <Input maxLength={500} />
+                  </Form.Item>
+                </Form>
+                {countResult && (
+                  <Alert
+                    type={Object.values(countResult.difference).every((d) => d === 0) ? 'success' : 'warning'}
+                    showIcon
+                    style={{ marginBottom: 16, borderRadius: 12 }}
+                    title="Resultado del arqueo"
+                    description={
+                      <Space orientation="vertical" size={2}>
+                        <span>Efectivo: sistema {soles(countResult.system.cash)} · <DifferenceText value={countResult.difference.cash} /></span>
+                        <span>Yape/Plin: sistema {soles(countResult.system.yape)} · <DifferenceText value={countResult.difference.yape} /></span>
+                        <span>Tarjeta: sistema {soles(countResult.system.card)} · <DifferenceText value={countResult.difference.card} /></span>
+                      </Space>
+                    }
+                  />
                 )}
-              </Form>
-            ) : (
-              <div style={{ padding: '40px', textAlign: 'center' }}>
-                <CheckCircleOutlined style={{ fontSize: '48px', color: '#8B9467' }} />
-                <Title level={4}>Día Finalizado</Title>
-                <Button onClick={() => setIsSessionOpen(true)}>Abrir Nueva Sesión (Mañana)</Button>
-              </div>
-            )}
-          </Card>
+                <Space wrap>
+                  <Button size="large" onClick={count} loading={busy}>Registrar arqueo</Button>
+                  <Button type="primary" size="large" danger onClick={close} loading={busy}>Cerrar caja</Button>
+                </Space>
+              </Card>
+            </Space>
+          )}
         </Col>
 
         <Col lg={8} xs={24}>
-          <Card 
-            className="glass-card" 
-            variant="borderless" 
-            title={<span><HistoryOutlined /> Historial Reciente</span>}
+          <Card
+            className="glass-card"
+            variant="borderless"
+            title={<span><HistoryOutlined /> {isAdmin ? 'Cajas de la tienda' : 'Mis cajas'}</span>}
           >
-            <Table 
-              columns={columns} 
-              dataSource={history} 
-              pagination={false} 
+            <Table
+              rowKey="id"
+              columns={historyColumns}
+              dataSource={history}
+              pagination={{ pageSize: 8 }}
               size="small"
+              scroll={{ x: true }}
               style={{ background: 'transparent' }}
             />
           </Card>

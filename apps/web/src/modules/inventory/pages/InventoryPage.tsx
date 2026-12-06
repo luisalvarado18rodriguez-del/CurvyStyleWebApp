@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Typography,
   Button,
@@ -38,13 +39,16 @@ import {
   CloseCircleFilled,
   ThunderboltOutlined,
   QrcodeOutlined,
-  DeleteOutlined
+  DeleteOutlined,
+  FlagOutlined
 } from '@ant-design/icons';
 
 import { useAuth } from '../../../context/AuthContext';
 import { inventoryService } from '../services/inventoryService';
 import { VariantsList } from '../components/VariantsList';
+import { ReportsDrawer } from '../components/ReportsDrawer';
 import { Product } from '../../../types';
+import { imageSrc } from '../../../lib/images';
 
 const { Title, Text } = Typography;
 
@@ -52,6 +56,10 @@ export const InventoryPage = () => {
   const { message } = App.useApp();
 
   const { user } = useAuth();
+  // Only admins change the catalogue or the stock; sellers report differences.
+  const isAdmin = user?.role === 'admin';
+  const [reportsOpen, setReportsOpen] = useState(false);
+  const [pendingReports, setPendingReports] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -60,7 +68,9 @@ export const InventoryPage = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [searchText, setSearchText] = useState('');
+  // Stored value (R2 key, or a data: URL on older products) and its preview.
   const [imageBase64, setImageBase64] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [form] = Form.useForm();
 
   const fetchInventory = async () => {
@@ -84,9 +94,19 @@ export const InventoryPage = () => {
     }
   };
 
+  const fetchPendingReports = async () => {
+    if (!isAdmin) return;
+    try {
+      setPendingReports((await inventoryService.getReports('pending')).length);
+    } catch {
+      setPendingReports(0);
+    }
+  };
+
   useEffect(() => {
     fetchInventory();
     fetchOrigins();
+    fetchPendingReports();
   }, []);
 
   // Búsqueda reactiva por nombre o categoría
@@ -127,17 +147,23 @@ export const InventoryPage = () => {
     try {
       setSubmitting(true);
       
+      const category = Array.isArray(values.category) ? values.category[0] : values.category;
+      // Existing variants keep their id; their stock is changed with "Ajustar",
+      // so it is only sent for new ones.
       const payload = {
         name: values.name,
-        userId: user?.id,
-        description: values.description || undefined,
-        originId: values.originId ?? undefined,
-        category: Array.isArray(values.category) ? (values.category[0] ?? undefined) : (values.category || undefined),
-        imageUrl: imageBase64 || undefined,
+        description: values.description || null,
+        originId: values.originId ?? null,
+        category: category || null,
+        imageUrl: imageBase64 || null,
         variants: (values.variants ?? []).map((v: any) => ({
-          ...v,
+          ...(v.id ? { id: v.id } : { stock: Number(v.stock ?? 0) }),
+          size: String(v.size).trim(),
+          barcode: String(v.barcode).trim(),
+          sku: v.sku ? String(v.sku).trim() : null,
+          color: v.color || null,
           price: Number(v.price),
-          stock: Number(v.stock)
+          ...(v.cost !== undefined && v.cost !== null ? { cost: Number(v.cost) } : {}),
         }))
       };
 
@@ -215,7 +241,7 @@ export const InventoryPage = () => {
           }}
         >
           {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src={imageSrc(product.imageUrl)} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
             <SkinOutlined />
           )}
@@ -239,15 +265,15 @@ export const InventoryPage = () => {
           )}
         </div>
       }
-      actions={[
-        <Tooltip title="Ver Variantes" key="variants">
+      actions={isAdmin ? [
+        <Tooltip title="Ver variantes y ajustar stock" key="variants">
           <AppstoreOutlined onClick={() => setSelectedProduct(product)} />
         </Tooltip>,
         <Tooltip title="Editar producto" key="edit">
           <EditOutlined onClick={() => openEditModal(product)} />
         </Tooltip>,
         <Tooltip title="Historial de ajustes" key="history">
-          <HistoryOutlined />
+          <Link to="/history"><HistoryOutlined /></Link>
         </Tooltip>,
         <Popconfirm
           key="delete"
@@ -262,6 +288,12 @@ export const InventoryPage = () => {
             <DeleteOutlined style={{ color: '#ff4d4f' }} />
           </Tooltip>
         </Popconfirm>,
+      ] : [
+        <Tooltip title="Ver tallas o reportar una diferencia" key="variants">
+          <Space size={6} onClick={() => setSelectedProduct(product)}>
+            <AppstoreOutlined /> Tallas
+          </Space>
+        </Tooltip>,
       ]}
       style={{ borderRadius: '16px', overflow: 'hidden' }}
     >
@@ -310,16 +342,30 @@ export const InventoryPage = () => {
           <Title level={2} style={{ margin: 0, fontWeight: 800 }}>Módulo de Inventario</Title>
           <Text type="secondary">Gestiona tus existencias con vista rápida y control total.</Text>
         </div>
-        <Button
-          type="primary"
-          size="large"
-          icon={<PlusOutlined />}
-          onClick={openCreateModal}
-          style={{ height: '48px', padding: '0 24px', borderRadius: '12px', fontWeight: 600 }}
-          className="stagger-1"
-        >
-          Nuevo Producto
-        </Button>
+        <Space>
+          <Badge count={isAdmin ? pendingReports : 0}>
+            <Button
+              size="large"
+              icon={<FlagOutlined />}
+              onClick={() => setReportsOpen(true)}
+              style={{ height: '48px', borderRadius: '12px' }}
+            >
+              {isAdmin ? 'Reportes' : 'Mis reportes'}
+            </Button>
+          </Badge>
+          {isAdmin && (
+            <Button
+              type="primary"
+              size="large"
+              icon={<PlusOutlined />}
+              onClick={openCreateModal}
+              style={{ height: '48px', padding: '0 24px', borderRadius: '12px', fontWeight: 600 }}
+              className="stagger-1"
+            >
+              Nuevo Producto
+            </Button>
+          )}
+        </Space>
       </div>
 
       <div className="glass-card" style={{ padding: '16px', borderRadius: '16px', marginBottom: '28px' }}>
@@ -406,7 +452,7 @@ export const InventoryPage = () => {
                 {imageBase64 ? (
                   <div style={{ position: 'relative', width: '100%' }}>
                     <Image
-                      src={imageBase64}
+                      src={imageSrc(imageBase64)}
                       alt="preview"
                       style={{
                         width: '100%',
@@ -437,18 +483,24 @@ export const InventoryPage = () => {
                     />
                   </div>
                 ) : (
+                  <Spin spinning={uploading}>
                   <Upload.Dragger
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/jpeg,image/png,image/webp"
                     maxCount={1}
                     showUploadList={false}
+                    disabled={uploading}
                     beforeUpload={(file) => {
                       if (file.size > 2 * 1024 * 1024) {
                         message.error('La imagen no debe superar 2 MB');
                         return Upload.LIST_IGNORE;
                       }
-                      const reader = new FileReader();
-                      reader.readAsDataURL(file);
-                      reader.onload = () => setImageBase64(reader.result as string);
+                      // Uploaded to storage; the product keeps only its key.
+                      setUploading(true);
+                      inventoryService
+                        .uploadImage(file)
+                        .then((key) => setImageBase64(key))
+                        .catch((error: Error) => message.error(error.message))
+                        .finally(() => setUploading(false));
                       return false;
                     }}
                     style={{
@@ -464,10 +516,11 @@ export const InventoryPage = () => {
                         Arrastra o haz clic para subir
                       </p>
                       <p style={{ fontSize: 11, color: '#bbb', margin: 0 }}>
-                        JPG · PNG · WEBP · GIF · Máx. 2 MB
+                        JPG · PNG · WEBP · Máx. 2 MB
                       </p>
                     </div>
                   </Upload.Dragger>
+                  </Spin>
                 )}
               </Form.Item>
             </Col>
@@ -536,9 +589,11 @@ export const InventoryPage = () => {
                           </Form.Item>
                         </Col>
                         <Col flex="90px">
-                          <Form.Item {...restField} name={[name, 'stock']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
-                            <InputNumber style={{ width: '100%' }} min={0} placeholder="0" />
-                          </Form.Item>
+                          <Tooltip title={form.getFieldValue(['variants', name, 'id']) ? 'El stock de una talla existente se cambia con "Ajustar"' : undefined}>
+                            <Form.Item {...restField} name={[name, 'stock']} rules={[{ required: true, message: ' ' }]} style={{ marginBottom: 0 }}>
+                              <InputNumber style={{ width: '100%' }} min={0} precision={0} placeholder="0" disabled={!!form.getFieldValue(['variants', name, 'id'])} />
+                            </Form.Item>
+                          </Tooltip>
                         </Col>
                         <Col flex="auto">
                           <Form.Item
@@ -618,7 +673,20 @@ export const InventoryPage = () => {
       <VariantsList
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
-        onStockUpdated={fetchInventory}
+        onStockUpdated={async () => {
+          await fetchInventory();
+          setSelectedProduct(null);
+        }}
+      />
+
+      <ReportsDrawer
+        open={reportsOpen}
+        isAdmin={isAdmin}
+        onClose={() => setReportsOpen(false)}
+        onReviewed={() => {
+          fetchInventory();
+          fetchPendingReports();
+        }}
       />
     </div>
   );

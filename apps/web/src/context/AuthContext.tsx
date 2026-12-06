@@ -4,12 +4,13 @@ import {
   API_BASE,
   apiFetch,
   clearTokens,
+  COOKIE_TRANSPORT,
   getAccessToken,
   logoutSession,
-  saveTokens,
+  mayHaveSession,
+  refreshSession,
+  saveAccessToken,
   setSessionExpiredHandler,
-  TOKEN_KEY,
-  type SessionTokens,
 } from '../lib/auth';
 
 interface User {
@@ -43,22 +44,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     setSessionExpiredHandler(clearSession);
+    // Without an access token the HttpOnly cookie may still hold a valid
+    // session, so try a refresh before showing the login.
     const verifySession = async () => {
-      if (getAccessToken()) {
-        try {
+      try {
+        if (!getAccessToken() && mayHaveSession()) await refreshSession();
+        if (getAccessToken()) {
+          // verify-token only confirms the user; renewing is /auth/refresh.
           const response = await apiFetch(`${API_BASE}/auth/verify-token`, { method: 'POST' });
           if (response.ok) {
             const data = await response.json();
             setUser(data.user);
-            setToken(data.token);
-            localStorage.setItem(TOKEN_KEY, data.token);
+            setToken(getAccessToken());
           } else {
             clearTokens();
             clearSession();
           }
-        } catch (error) {
-          console.error('Error verifying token:', error);
         }
+      } catch (error) {
+        console.error('Error verifying token:', error);
       }
       setIsLoading(false);
     };
@@ -70,13 +74,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...COOKIE_TRANSPORT },
         body: JSON.stringify({ email, password })
       });
 
       if (response.ok) {
-        const data: SessionTokens & { user: User } = await response.json();
-        saveTokens(data);
+        const data: { token: string; user: User } = await response.json();
+        saveAccessToken(data.token);
         setUser(data.user);
         setToken(data.token);
         message.success('Bienvenido a CurvyStyle');

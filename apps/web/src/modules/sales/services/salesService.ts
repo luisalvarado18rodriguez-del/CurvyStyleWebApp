@@ -1,4 +1,4 @@
-import { apiFetch, getAuthHeaders as getHeaders } from '../../../lib/auth';
+import { apiFetch, errorMessage, getAuthHeaders as getHeaders } from '../../../lib/auth';
 const API_URL = '/api/sales';
 
 
@@ -9,16 +9,17 @@ export const salesService = {
     return response.json();
   },
 
-  processSale: async (data: any) => {
+  // Only ids, quantities and payments: the API prices the sale.
+  processSale: async (data: {
+    items: { variantId: number; quantity: number }[];
+    payments: { methodId: number; amount: number; reference?: string }[];
+  }): Promise<{ orderId: number; total: number }> => {
     const response = await apiFetch(API_URL, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
     });
-    const result = await response.json();
-    if (!response.ok) {
-      throw new Error(result.message || 'Error processing sale');
-    }
-    return result;
+    if (!response.ok) throw new Error(await errorMessage(response, 'Error al procesar la venta'));
+    return response.json();
   }
 };

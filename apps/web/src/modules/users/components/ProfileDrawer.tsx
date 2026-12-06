@@ -16,7 +16,8 @@ import {
   MailOutlined, 
   
   SaveOutlined,
-  UnlockOutlined
+  UnlockOutlined,
+  LockOutlined
 } from '@ant-design/icons';
 import { useAuth } from '../../../context/AuthContext';
 import { userService } from '../services/userService';
@@ -33,25 +34,17 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ open, onClose }) =
   const [form] = Form.useForm();
   const { message } = App.useApp();
 
-  const handleUpdatePassword = async (values: any) => {
+  // Any user changes their own password; the API asks for the current one
+  // and closes the other sessions.
+  const handleUpdatePassword = async (values: { currentPassword: string; password: string }) => {
     if (!user) return;
     try {
-      await userService.updateUser(user.id, { password: values.password });
-      message.success('Contraseña actualizada correctamente');
+      await userService.changeOwnPassword(values.currentPassword, values.password);
+      message.success('Contraseña actualizada. Se cerraron tus otras sesiones.');
       form.resetFields();
       onClose();
     } catch (error: any) {
       message.error(error.message || 'Error al actualizar contraseña');
-    }
-  };
-
-  const handleGeneratePassword = async () => {
-    try {
-      const pwd = await userService.generatePassword();
-      form.setFieldsValue({ password: pwd });
-      message.success('Contraseña autogenerada');
-    } catch (e) {
-      message.error('Error al generar contraseña');
     }
   };
 
@@ -103,27 +96,37 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ open, onClose }) =
         style={{ padding: '0 8px' }}
       >
         <Form.Item
-          label="Nueva Contraseña"
-          required
+          label="Contraseña actual"
+          name="currentPassword"
+          rules={[{ required: true, message: 'Ingresa tu contraseña actual' }]}
         >
-          <Space.Compact style={{ width: '100%' }}>
-            <Form.Item
-              name="password"
-              noStyle
-              rules={[{ required: true, message: 'Ingresa la nueva contraseña' }]}
-            >
-              <Input.Password 
-                prefix={<UnlockOutlined />} 
-                placeholder="••••••••"
-                style={{ flex: 1 }}
-                maxLength={50}
-                showCount
-              />
-            </Form.Item>
-            <Button onClick={handleGeneratePassword}>
-              Generar
-            </Button>
-          </Space.Compact>
+          <Input.Password prefix={<LockOutlined />} placeholder="••••••••" autoComplete="current-password" />
+        </Form.Item>
+        <Form.Item
+          label="Nueva contraseña"
+          name="password"
+          rules={[
+            { required: true, message: 'Ingresa la nueva contraseña' },
+            { min: 8, message: 'Mínimo 8 caracteres' },
+          ]}
+        >
+          <Input.Password prefix={<UnlockOutlined />} placeholder="••••••••" maxLength={128} autoComplete="new-password" />
+        </Form.Item>
+        <Form.Item
+          label="Repite la nueva contraseña"
+          name="confirm"
+          dependencies={['password']}
+          rules={[
+            { required: true, message: 'Repite la contraseña' },
+            ({ getFieldValue }) => ({
+              validator: (_, value) =>
+                !value || value === getFieldValue('password')
+                  ? Promise.resolve()
+                  : Promise.reject(new Error('Las contraseñas no coinciden')),
+            }),
+          ]}
+        >
+          <Input.Password prefix={<UnlockOutlined />} placeholder="••••••••" maxLength={128} autoComplete="new-password" />
         </Form.Item>
 
         <Button 

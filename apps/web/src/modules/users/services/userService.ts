@@ -1,4 +1,4 @@
-import { apiFetch, getAuthHeaders as getHeaders } from '../../../lib/auth';
+import { apiFetch, errorMessage, getAuthHeaders as getHeaders } from '../../../lib/auth';
 const API_URL = '/api/users';
 
 
@@ -42,7 +42,18 @@ export const userService = {
             method: 'DELETE',
             headers: getHeaders(),
         });
-        if (!response.ok) throw new Error('Error deleting user');
+        if (!response.ok) throw new Error(await errorMessage(response, 'Error al desactivar el usuario'));
+        return response.json();
+    },
+
+    // Any user, with their current password.
+    changeOwnPassword: async (currentPassword: string, newPassword: string) => {
+        const response = await apiFetch(`${API_URL}/me/password`, {
+            method: 'PUT',
+            headers: getHeaders(),
+            body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        if (!response.ok) throw new Error(await errorMessage(response, 'Error al cambiar la contraseña'));
         return response.json();
     },
 
