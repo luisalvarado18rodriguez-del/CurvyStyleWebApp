@@ -21,7 +21,12 @@ export function createPool(
     idleTimeout: 20,
     connectionTimeout: 10,
     ssl: ssl ? "require" : false,
-    connection: searchPath ? { search_path: searchPath } : undefined,
+    // Day boundaries ("today", date filters) follow the store's time zone,
+    // not the database server's (often UTC).
+    connection: {
+      TimeZone: configServer.server.timezone,
+      ...(searchPath ? { search_path: searchPath } : {}),
+    },
   });
 }
 

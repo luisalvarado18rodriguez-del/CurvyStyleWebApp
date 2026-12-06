@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { salesService } from "../../modules/sales/sales.service";
 import * as schema from "../../db/schema";
 import {
@@ -260,6 +260,13 @@ describe("salesService.processSale", () => {
 });
 
 describe("salesService.getSummary", () => {
+  it("counts days in the store's time zone, not the database server's", async () => {
+    const [row] = await getDb().execute<{ tz: string }>(
+      sql`SELECT current_setting('TimeZone') AS tz`,
+    );
+    expect(row.tz).toBe(process.env.TZ ?? "America/Lima");
+  });
+
   it("adds up today's sales, payment kinds, low stock and the open cash", async () => {
     const { user, session, variant, cash, yape } = await seller(3, 100);
     const other = await insertTestUser({ email: "eva@x.com", role: "seller" });

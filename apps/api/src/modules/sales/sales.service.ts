@@ -288,6 +288,93 @@ export const salesService = {
     };
   },
 
+  // Sales between two days (inclusive, in the server's TZ) with their items,
+  // payments and seller. Sellers only get their own; admins can filter by one.
+  listOrders: async (
+    db: DB,
+    filter:
+      | { from: string; to: string; userId?: number }
+      | { cashSessionId: number; userId: number },
+  ) => {
+    const orders = schema.salesOrders;
+    let where;
+    if ("cashSessionId" in filter) {
+      where = and(
+        eq(orders.cashSessionId, filter.cashSessionId),
+        eq(orders.userId, filter.userId),
+      );
+    } else {
+      where = and(
+        sql`${orders.createdAt} >= ${filter.from}::date`,
+        sql`${orders.createdAt} < ${filter.to}::date + 1`,
+        filter.userId ? eq(orders.userId, filter.userId) : undefined,
+      );
+    }
+    const rows = await db
+      .select({
+        id: orders.id,
+        createdAt: orders.createdAt,
+        total: orders.total,
+        userId: orders.userId,
+        sellerName: schema.coreUsers.fullName,
+      })
+      .from(orders)
+      .leftJoin(schema.coreUsers, eq(orders.userId, schema.coreUsers.id))
+      .where(where)
+      .orderBy(desc(orders.createdAt))
+      .limit(5000);
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const items = await db
+      .select({
+        orderId: schema.salesOrderItems.orderId,
+        productName: schema.inventoryProducts.name,
+        size: schema.inventoryProductVariants.size,
+        quantity: schema.salesOrderItems.quantity,
+        unitPrice: schema.salesOrderItems.unitPrice,
+      })
+      .from(schema.salesOrderItems)
+      .innerJoin(
+        schema.inventoryProductVariants,
+        eq(
+          schema.salesOrderItems.variantId,
+          schema.inventoryProductVariants.id,
+        ),
+      )
+      .innerJoin(
+        schema.inventoryProducts,
+        eq(
+          schema.inventoryProductVariants.productId,
+          schema.inventoryProducts.id,
+        ),
+      )
+      .where(inArray(schema.salesOrderItems.orderId, ids));
+    const payments = await db
+      .select({
+        orderId: schema.salesPayments.orderId,
+        method: schema.salesPaymentMethods.name,
+        kind: schema.salesPaymentMethods.kind,
+        amount: schema.salesPayments.amount,
+        reference: schema.salesPayments.reference,
+      })
+      .from(schema.salesPayments)
+      .innerJoin(
+        schema.salesPaymentMethods,
+        eq(schema.salesPayments.methodId, schema.salesPaymentMethods.id),
+      )
+      .where(inArray(schema.salesPayments.orderId, ids));
+    return rows.map((order) => ({
+      ...order,
+      total: Number(order.total),
+      items: items
+        .filter((i) => i.orderId === order.id)
+        .map(({ orderId, ...i }) => ({ ...i, unitPrice: Number(i.unitPrice) })),
+      payments: payments
+        .filter((p) => p.orderId === order.id)
+        .map(({ orderId, ...p }) => ({ ...p, amount: Number(p.amount) })),
+    }));
+  },
+
   getPaymentMethods: async (db: DB) => {
     return db
       .select({

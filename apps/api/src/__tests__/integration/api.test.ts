@@ -100,6 +100,33 @@ describe("access control", () => {
     expect((await request("/users", { headers })).status).toBe(403);
   });
 
+  it("filters the movement history by day on the server", async () => {
+    const { variant } = await insertTestVariant(3);
+    await getDb()
+      .insert(schema.inventoryStockMovements)
+      .values({ variantId: variant.id, type: "INITIAL", quantity: 3 });
+    const today = new Date().toLocaleDateString("en-CA");
+    const todays = (await (
+      await protectedGet(`/history/movements?from=${today}&to=${today}`)
+    ).json()) as any[];
+    expect(todays.length).toBeGreaterThan(0);
+    const longAgo = (await (
+      await protectedGet("/history/movements?from=2000-01-01&to=2000-01-31")
+    ).json()) as any[];
+    expect(longAgo).toEqual([]);
+  });
+
+  it("keeps the movement history for admins only", async () => {
+    expect(
+      (await request("/history/movements", { headers: await bearer("seller") }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await request("/history/movements", { headers: await bearer("admin") }))
+        .status,
+    ).toBe(200);
+  });
+
   it("rejects registration by sellers and anonymous callers", async () => {
     const body = { email: "x@y.com", password: "Abc12345!" };
     expect((await jsonRequest("/auth/register", "POST", body)).status).toBe(
@@ -464,7 +491,7 @@ describe("inventory routes", () => {
 
   it("lists origins", async () => {
     const response = await protectedGet("/inventory/origins");
-    expect(response.status).toBe(200);
+    if (response.status !== 200) expect(response.status).toBe(200);
     expect(Array.isArray(await response.json())).toBe(true);
   });
 
@@ -487,14 +514,18 @@ describe("inventory routes", () => {
 
   it("updates product fields and soft deletes the product", async () => {
     const { product } = await insertTestVariant();
+    const [accesorios] = await getDb()
+      .insert(schema.inventoryCategories)
+      .values({ name: "Accesorios" })
+      .returning();
     const update = await protectedJson(`/inventory/${product.id}`, "PUT", {
       name: "Nombre Modificado",
-      category: "Accesorios",
+      categoryId: accesorios.id,
     });
     expect(update.status).toBe(200);
-    const data = (await update.json()) as { name: string; category: string };
+    const data = (await update.json()) as { name: string; categoryId: number };
     expect(data.name).toBe("Nombre Modificado");
-    expect(data.category).toBe("Accesorios");
+    expect(data.categoryId).toBe(accesorios.id);
     const deletion = await request(`/inventory/${product.id}`, {
       method: "DELETE",
       headers: await bearer("admin"),
@@ -691,6 +722,54 @@ describe("inventory permissions and reports", () => {
   });
 });
 
+describe("categories and origins (master data)", () => {
+  it("lets everyone read them but only admins manage them", async () => {
+    const admin = await insertTestUser();
+    const seller = await insertTestUser({
+      email: "ana@curvystyle.com",
+      role: "seller",
+    });
+    const asSeller = await cachedBearer(memoryCache, "seller", {
+      id: seller.id,
+    });
+    const created = await jsonAs(admin.id, "/inventory/categories", "POST", {
+      name: "Vestidos",
+    });
+    expect(created.status).toBe(200);
+    const { id } = (await created.json()) as { id: number };
+    const read = await request("/inventory/categories", { headers: asSeller });
+    expect(((await read.json()) as { name: string }[])[0].name).toBe(
+      "Vestidos",
+    );
+    for (const [path, method, body] of [
+      ["/inventory/categories", "POST", { name: "X" }],
+      [`/inventory/categories/${id}`, "PATCH", { active: false }],
+      [`/inventory/categories/${id}/merge`, "POST", { targetId: id }],
+      ["/inventory/origins", "POST", { name: "X" }],
+    ] as const)
+      expect((await jsonRequest(path, method, body, asSeller)).status).toBe(
+        403,
+      );
+    const duplicate = await jsonAs(admin.id, "/inventory/categories", "POST", {
+      name: "vestidos",
+    });
+    expect(duplicate.status).toBe(409);
+    const archived = await jsonAs(
+      admin.id,
+      `/inventory/categories/${id}`,
+      "PATCH",
+      {
+        active: false,
+      },
+    );
+    expect(archived.status).toBe(200);
+    const all = await request("/inventory/categories?all=true", {
+      headers: asSeller,
+    });
+    expect(((await all.json()) as { active: boolean }[])[0].active).toBe(false);
+  });
+});
+
 describe("sales routes", () => {
   it("lists three active payment methods", async () => {
     const response = await protectedGet("/sales/payment-methods");
@@ -782,9 +861,140 @@ describe("sales routes", () => {
       .where(eq(schema.inventoryStockMovements.referenceId, orderId));
     expect(movement.userId).toBe(author.id);
   });
+
+  it("lists sales: a seller only those of her open cash, the admin everyone's", async () => {
+    const ana = await insertTestUser({ email: "ana@curvystyle.com" });
+    const bea = await insertTestUser({ email: "bea@curvystyle.com" });
+    await insertTestSession(ana.id, 0);
+    await insertTestSession(bea.id, 0);
+    const { variant } = await insertTestVariant(10);
+    const [method] = await salesService.getPaymentMethods(getDb());
+    for (const seller of [ana, bea]) {
+      const sale = await jsonAs(seller.id, "/sales", "POST", {
+        items: [{ variantId: variant.id, quantity: 1 }],
+        payments: [{ methodId: method.id, amount: 50 }],
+      });
+      expect(sale.status).toBe(200);
+    }
+    const asSeller = async (id: number, path: string) =>
+      request(path, {
+        headers: await cachedBearer(memoryCache, "seller", { id }),
+      });
+
+    const own = (await (
+      await asSeller(ana.id, `/sales/orders?userId=${bea.id}`)
+    ).json()) as any[];
+    expect(own).toHaveLength(1);
+    expect(own[0].userId).toBe(ana.id);
+    // Proof of the sale without amounts (blind cash count).
+    expect(own[0].items[0]).toMatchObject({ quantity: 1 });
+    expect(own[0].items[0].unitPrice).toBeUndefined();
+    expect(own[0].total).toBeUndefined();
+    expect(own[0].payments[0].amount).toBeUndefined();
+    const summary = (await (
+      await asSeller(ana.id, "/sales/summary")
+    ).json()) as any;
+    expect(summary.today).toEqual({ orders: 1, units: 1 });
+    expect(summary.cashSession.expectedBalance).toBeUndefined();
+
+    const all = (await (await protectedGet("/sales/orders")).json()) as any[];
+    expect(all[0].total).toBe(50);
+    expect(all.map((o) => o.userId).sort()).toEqual([ana.id, bea.id].sort());
+    const onlyBea = (await (
+      await protectedGet(`/sales/orders?userId=${bea.id}`)
+    ).json()) as any[];
+    expect(onlyBea.map((o) => o.userId)).toEqual([bea.id]);
+
+    const badRange = await protectedGet(
+      "/sales/orders?from=2026-12-10&to=2026-12-01",
+    );
+    expect(badRange.status).toBe(400);
+    const tooLong = await protectedGet(
+      "/sales/orders?from=2026-01-01&to=2026-12-31",
+    );
+    expect(tooLong.status).toBe(400);
+
+    // Once her cash is closed the seller's list is empty again.
+    await getDb()
+      .update(schema.financeCashSessions)
+      .set({ status: "closed", closedAt: new Date() })
+      .where(eq(schema.financeCashSessions.userId, ana.id));
+    const afterClose = (await (
+      await asSeller(ana.id, "/sales/orders")
+    ).json()) as any[];
+    expect(afterClose).toEqual([]);
+  });
 });
 
 describe("finance routes", () => {
+  it("filters the sessions by seller and by the day they were opened", async () => {
+    const ana = await insertTestUser({ email: "caja-ana@curvystyle.com" });
+    const bea = await insertTestUser({ email: "caja-bea@curvystyle.com" });
+    await insertTestSession(ana.id, 0);
+    await insertTestSession(bea.id, 0);
+    const today = new Date().toLocaleDateString("en-CA");
+    const onlyAna = (await (
+      await protectedGet(
+        `/finance/sessions?userId=${ana.id}&from=${today}&to=${today}`,
+      )
+    ).json()) as any[];
+    expect(onlyAna.map((s) => s.userId)).toEqual([ana.id]);
+    const longAgo = (await (
+      await protectedGet("/finance/sessions?from=2000-01-01&to=2000-01-02")
+    ).json()) as any[];
+    expect(longAgo).toEqual([]);
+    expect(
+      (await protectedGet("/finance/sessions?from=2026-12-10&to=2026-12-01"))
+        .status,
+    ).toBe(400);
+  });
+
+  it("keeps the cash count blind for sellers and open for admins", async () => {
+    const seller = await insertTestUser({ email: "ciega@curvystyle.com" });
+    const session = await insertTestSession(seller.id, 100);
+    const headers = await cachedBearer(memoryCache, "seller", {
+      id: seller.id,
+    });
+    const active = (await (
+      await request("/finance/sessions/active", { headers })
+    ).json()) as any;
+    expect(active.session.id).toBe(session.id);
+    expect(active.session.expectedBalance).toBeUndefined();
+    const detail = (await (
+      await request(`/finance/sessions/${session.id}`, { headers })
+    ).json()) as any;
+    expect(detail.totals).toBeUndefined();
+    expect(detail.session.expectedBalance).toBeUndefined();
+    const count = await jsonRequest(
+      "/finance/reconciliations",
+      "POST",
+      {
+        sessionId: session.id,
+        countedCash: 90,
+        countedYape: 0,
+        countedCard: 0,
+      },
+      headers,
+    );
+    const result = (await count.json()) as any;
+    expect(result.success).toBe(true);
+    expect(result.difference).toBeUndefined();
+    expect(result.system).toBeUndefined();
+    const closed = (await (
+      await jsonRequest(
+        `/finance/sessions/${session.id}/close`,
+        "PATCH",
+        { actualBalance: 90 },
+        headers,
+      )
+    ).json()) as any;
+    expect(closed.difference).toBeUndefined();
+    const adminView = (await (
+      await protectedGet(`/finance/sessions/${session.id}`)
+    ).json()) as any;
+    expect(adminView.session.difference).toBe(-10);
+  });
+
   it("lists sessions as an array", async () => {
     const response = await protectedGet("/finance/sessions");
     expect(response.status).toBe(200);

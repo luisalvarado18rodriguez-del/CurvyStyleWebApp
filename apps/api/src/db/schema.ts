@@ -64,18 +64,36 @@ export const coreSessions = pgTable(
 
 // ─── INVENTORY ────────────────────────────────────────────────────────────────
 
-export const inventoryOrigins = pgTable("inventory_origins", {
-  id: serial("id").primaryKey(),
-  name: text("name").notNull(),
-  createdAt: dateTime("created_at").notNull().defaultNow(),
-});
+// Master data: created and renamed by admins, never deleted. "active = false"
+// archives an entry: it leaves the pickers but keeps its products and history.
+export const inventoryOrigins = pgTable(
+  "inventory_origins",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("inventory_origins_name_unique").on(sql`lower(${table.name})`),
+  ],
+);
 
-export const inventoryCategories = pgTable("inventory_categories", {
-  id: serial("id").primaryKey(),
-  name: text("name").notNull(),
-  description: text("description"),
-  createdAt: dateTime("created_at").notNull().defaultNow(),
-});
+export const inventoryCategories = pgTable(
+  "inventory_categories",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description"),
+    active: boolean("active").notNull().default(true),
+    createdAt: dateTime("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("inventory_categories_name_unique").on(
+      sql`lower(${table.name})`,
+    ),
+  ],
+);
 
 export const inventoryProducts = pgTable("inventory_products", {
   id: serial("id").primaryKey(),
@@ -83,6 +101,7 @@ export const inventoryProducts = pgTable("inventory_products", {
   description: text("description"),
   originId: integer("origin_id").references(() => inventoryOrigins.id),
   categoryId: integer("category_id").references(() => inventoryCategories.id),
+  // Legacy free-text category, kept only for rows from before migration 0003.
   category: text("category"),
   imageUrl: text("image_url"),
   deletedAt: dateTime("deleted_at"),

@@ -268,7 +268,14 @@ export const financeService = {
     });
   },
 
-  getSessions: async (db: DB, userId?: number) => {
+  // Newest first. Optional filters: one user, and the day range in which the
+  // session was opened (inclusive, server TZ).
+  getSessions: async (
+    db: DB,
+    userId?: number,
+    range?: { from: string; to: string },
+  ) => {
+    const sessions = schema.financeCashSessions;
     return db
       .select({
         id: schema.financeCashSessions.id,
@@ -289,9 +296,11 @@ export const financeService = {
         eq(schema.financeCashSessions.userId, schema.coreUsers.id),
       )
       .where(
-        userId === undefined
-          ? undefined
-          : eq(schema.financeCashSessions.userId, userId),
+        and(
+          userId === undefined ? undefined : eq(sessions.userId, userId),
+          range ? sql`${sessions.openedAt} >= ${range.from}::date` : undefined,
+          range ? sql`${sessions.openedAt} < ${range.to}::date + 1` : undefined,
+        ),
       )
       .orderBy(desc(schema.financeCashSessions.openedAt))
       .limit(500);

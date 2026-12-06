@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "bun:test";
 import { eq } from "drizzle-orm";
 import { historyService } from "../../modules/history/history.service";
+import { catalogService } from "../../modules/inventory/catalog.service";
 import { inventoryService } from "../../modules/inventory/inventory.service";
 import * as schema from "../../db/schema";
 import {
@@ -86,12 +87,15 @@ describe("inventoryService.updateProduct", () => {
   it("updates the product name and category", async () => {
     const db = getDb();
     const { product } = await insertTestVariant();
+    const ropa = await catalogService.create(db, "categories", "Ropa");
     const updated = await inventoryService.updateProduct(db, product.id, {
       name: "Nombre Actualizado",
-      category: "Ropa",
+      categoryId: ropa.id,
     });
     expect(updated.name).toBe("Nombre Actualizado");
-    expect(updated.category).toBe("Ropa");
+    expect(updated.categoryId).toBe(ropa.id);
+    const [listed] = await inventoryService.getInventory(db);
+    expect(listed.category).toBe("Ropa");
   });
 });
 
@@ -183,25 +187,6 @@ describe("inventoryService.adjustStock", () => {
         reason: "Test",
       }),
     ).rejects.toThrow("Variante no encontrada");
-  });
-});
-
-describe("inventoryService.getOrigins", () => {
-  it("returns an empty array when no origins exist", async () => {
-    const db = getDb();
-    const origins = await inventoryService.getOrigins(db);
-    expect(Array.isArray(origins)).toBe(true);
-    expect(origins.length).toBe(0);
-  });
-
-  it("returns origins ordered by name", async () => {
-    const db = getDb();
-    await db
-      .insert(schema.inventoryOrigins)
-      .values([{ name: "Zara" }, { name: "Adidas" }]);
-    const origins = await inventoryService.getOrigins(db);
-    expect(origins[0].name).toBe("Adidas");
-    expect(origins[1].name).toBe("Zara");
   });
 });
 
@@ -408,5 +393,89 @@ describe("stock difference reports (A3)", () => {
         reason: "x",
       }),
     ).rejects.toThrow("no hay diferencia");
+  });
+});
+
+describe("catalogService (categories and origins)", () => {
+  it("lists active entries by name and refuses duplicates ignoring case", async () => {
+    const db = getDb();
+    await catalogService.create(db, "categories", "  Vestidos ");
+    await catalogService.create(db, "categories", "Blusas");
+    await expect(
+      catalogService.create(db, "categories", "vestidos"),
+    ).rejects.toThrow("Ya existe");
+    await expect(catalogService.create(db, "origins", "   ")).rejects.toThrow(
+      "nombre",
+    );
+    const list = await catalogService.list(db, "categories");
+    expect(list.map((c) => c.name)).toEqual(["Blusas", "Vestidos"]);
+  });
+
+  it("renames in one place and every product shows the new name", async () => {
+    const db = getDb();
+    const typo = await catalogService.create(db, "categories", "Vestdos");
+    const { product } = await insertTestVariant();
+    await inventoryService.updateProduct(db, product.id, {
+      categoryId: typo.id,
+    });
+    await catalogService.update(db, "categories", typo.id, {
+      name: "Vestidos",
+    });
+    const [listed] = await inventoryService.getInventory(db);
+    expect(listed.category).toBe("Vestidos");
+  });
+
+  it("refuses a rename that clashes and suggests merging", async () => {
+    const db = getDb();
+    await catalogService.create(db, "categories", "Vestidos");
+    const other = await catalogService.create(db, "categories", "Vestido");
+    await expect(
+      catalogService.update(db, "categories", other.id, { name: "VESTIDOS" }),
+    ).rejects.toThrow("Fusionar");
+  });
+
+  it("archives instead of deleting: hidden from pickers, kept on products", async () => {
+    const db = getDb();
+    const gala = await catalogService.create(db, "categories", "Gala");
+    const { product } = await insertTestVariant();
+    await inventoryService.updateProduct(db, product.id, {
+      categoryId: gala.id,
+    });
+    await catalogService.update(db, "categories", gala.id, { active: false });
+    expect(await catalogService.list(db, "categories")).toHaveLength(0);
+    const all = await catalogService.list(db, "categories", true);
+    expect(all[0]).toMatchObject({ name: "Gala", active: false, products: 1 });
+    // The product keeps it, but no product can be given it anymore.
+    await inventoryService.updateProduct(db, product.id, {
+      categoryId: gala.id,
+      name: "Sigue en Gala",
+    });
+    await expect(
+      inventoryService.createProduct(db, {
+        name: "Nuevo",
+        categoryId: gala.id,
+      }),
+    ).rejects.toThrow("archivada");
+  });
+
+  it("merges two entries: moves the products and archives the source", async () => {
+    const db = getDb();
+    const good = await catalogService.create(db, "origins", "Importado");
+    const dup = await catalogService.create(db, "origins", "Importada");
+    const { product } = await insertTestVariant();
+    await inventoryService.updateProduct(db, product.id, { originId: dup.id });
+    const result = await catalogService.merge(db, "origins", dup.id, good.id);
+    expect(result).toEqual({
+      moved: 1,
+      source: "Importada",
+      target: "Importado",
+    });
+    const [listed] = await inventoryService.getInventory(db);
+    expect(listed.originName).toBe("Importado");
+    const all = await catalogService.list(db, "origins", true);
+    expect(all.find((o) => o.id === dup.id)?.active).toBe(false);
+    await expect(
+      catalogService.merge(db, "origins", good.id, good.id),
+    ).rejects.toThrow("otra");
   });
 });

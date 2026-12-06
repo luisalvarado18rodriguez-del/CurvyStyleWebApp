@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { badRequest, conflict, notFound } from "../../core/errors";
 import type { DB } from "../../db/connection";
 import * as schema from "../../db/schema";
+import { catalogService } from "./catalog.service";
 
 type Transaction = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Executor = DB | Transaction;
@@ -21,7 +22,7 @@ export type ProductInput = {
   name: string;
   description?: string | null;
   originId?: number | null;
-  category?: string | null;
+  categoryId?: number | null;
   imageUrl?: string | null;
   variants?: VariantInput[];
 };
@@ -219,7 +220,11 @@ export const inventoryService = {
         description: schema.inventoryProducts.description,
         originId: schema.inventoryProducts.originId,
         originName: schema.inventoryOrigins.name,
-        category: schema.inventoryProducts.category,
+        categoryId: schema.inventoryProducts.categoryId,
+        // Name from the categories table; the old text column only as fallback.
+        category: sql<
+          string | null
+        >`COALESCE(${schema.inventoryCategories.name}, ${schema.inventoryProducts.category})`,
         imageUrl: schema.inventoryProducts.imageUrl,
         createdAt: schema.inventoryProducts.createdAt,
       })
@@ -227,6 +232,10 @@ export const inventoryService = {
       .leftJoin(
         schema.inventoryOrigins,
         eq(schema.inventoryProducts.originId, schema.inventoryOrigins.id),
+      )
+      .leftJoin(
+        schema.inventoryCategories,
+        eq(schema.inventoryProducts.categoryId, schema.inventoryCategories.id),
       )
       .where(isNull(schema.inventoryProducts.deletedAt))
       .orderBy(desc(schema.inventoryProducts.createdAt));
@@ -258,6 +267,8 @@ export const inventoryService = {
   },
 
   createProduct: async (db: DB, data: ProductInput, userId?: number) => {
+    await catalogService.assertUsable(db, "categories", data.categoryId);
+    await catalogService.assertUsable(db, "origins", data.originId);
     return db.transaction(async (tx) => {
       const [product] = await tx
         .insert(schema.inventoryProducts)
@@ -265,7 +276,7 @@ export const inventoryService = {
           name: data.name,
           description: data.description ?? null,
           originId: data.originId ?? null,
-          category: data.category ?? null,
+          categoryId: data.categoryId ?? null,
           imageUrl: data.imageUrl ?? null,
         })
         .returning();
@@ -281,22 +292,32 @@ export const inventoryService = {
     }));
   },
 
-  getOrigins: async (db: DB) => {
-    return db
-      .select({
-        id: schema.inventoryOrigins.id,
-        name: schema.inventoryOrigins.name,
-      })
-      .from(schema.inventoryOrigins)
-      .orderBy(schema.inventoryOrigins.name);
-  },
-
   updateProduct: async (
     db: DB,
     id: number,
     data: ProductUpdate,
     userId?: number,
   ) => {
+    const [current] = await db
+      .select({
+        categoryId: schema.inventoryProducts.categoryId,
+        originId: schema.inventoryProducts.originId,
+      })
+      .from(schema.inventoryProducts)
+      .where(eq(schema.inventoryProducts.id, id));
+    // A product may keep an archived category it already had, but not get one.
+    await catalogService.assertUsable(
+      db,
+      "categories",
+      data.categoryId,
+      current?.categoryId,
+    );
+    await catalogService.assertUsable(
+      db,
+      "origins",
+      data.originId,
+      current?.originId,
+    );
     return db.transaction(async (tx) => {
       const [product] = await tx
         .update(schema.inventoryProducts)
@@ -306,7 +327,7 @@ export const inventoryService = {
             description: data.description,
           }),
           ...(data.originId !== undefined && { originId: data.originId }),
-          ...(data.category !== undefined && { category: data.category }),
+          ...(data.categoryId !== undefined && { categoryId: data.categoryId }),
           ...(data.imageUrl !== undefined && { imageUrl: data.imageUrl }),
           updatedAt: new Date(),
         })

@@ -1,9 +1,12 @@
 import type { DB } from "../../db/connection";
 import * as schema from "../../db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { DayRange } from "../../core/day-range";
 
 export const historyService = {
-  getMovements: async (db: DB) => {
+  // Newest first; with a range, only the movements of those days (store TZ).
+  getMovements: async (db: DB, range?: DayRange) => {
+    const movements = schema.inventoryStockMovements;
     return db
       .select({
         id: schema.inventoryStockMovements.id,
@@ -36,7 +39,15 @@ export const historyService = {
         schema.coreUsers,
         eq(schema.inventoryStockMovements.userId, schema.coreUsers.id),
       )
-      .orderBy(sql`${schema.inventoryStockMovements.createdAt} DESC`)
-      .limit(500);
+      .where(
+        range
+          ? and(
+              sql`${movements.createdAt} >= ${range.from}::date`,
+              sql`${movements.createdAt} < ${range.to}::date + 1`,
+            )
+          : undefined,
+      )
+      .orderBy(sql`${movements.createdAt} DESC`)
+      .limit(range ? 5000 : 500);
   },
 };

@@ -4,12 +4,26 @@ import type { AuthGuard, AuthUser } from "../../core/auth.guard";
 import { defaultClientIp } from "../../core/client-ip";
 import { badRequest, notFound } from "../../core/errors";
 import { db, type DB } from "../../db/connection";
+import { dayRange, dayRangeQuery } from "../../core/day-range";
 import { financeService } from "./finance.service";
 
 const money = (max = 1_000_000) => t.Number({ minimum: 0, maximum: max });
 const idParams = t.Object({ id: t.Integer({ minimum: 1 }) });
 
 const isAdmin = (user: AuthUser) => user.role === "admin";
+
+// Cash counts are blind for sellers: they never receive what the system
+// expects, what they counted against it, or the difference. Otherwise "it
+// balances" tells them how much could go missing unnoticed. Admins see all.
+type Amounts = {
+  expectedBalance?: unknown;
+  actualBalance?: unknown;
+  difference?: unknown;
+};
+function blind<T extends Amounts>(session: T) {
+  const { expectedBalance, actualBalance, difference, ...rest } = session;
+  return rest;
+}
 
 // Sellers only touch their own cash sessions; a foreign or missing session
 // answers 404 so ids of other sellers' sessions are not revealed.
@@ -38,11 +52,25 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
     .use(guard)
     .guard({ requireAuth: true }, (app) =>
       app
-        .get("/sessions", ({ authUser }) =>
-          financeService.getSessions(
-            database,
-            isAdmin(authUser) ? undefined : Number(authUser.id),
-          ),
+        .get(
+          "/sessions",
+          async ({ authUser, query }) => {
+            const range = dayRange(query, false);
+            if (isAdmin(authUser))
+              return financeService.getSessions(database, query.userId, range);
+            const own = await financeService.getSessions(
+              database,
+              Number(authUser.id),
+              range,
+            );
+            return own.map(blind);
+          },
+          {
+            query: t.Object({
+              ...dayRangeQuery,
+              userId: t.Optional(t.Numeric({ minimum: 1 })),
+            }),
+          },
         )
         .post(
           "/sessions",
@@ -65,13 +93,24 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
         )
         .get("/sessions/active", async ({ query, authUser, status }) => {
           const session = await activeSession(database, authUser, query.userId);
-          return session ? { session } : status(404, { session: null });
+          if (!session) return status(404, { session: null });
+          return { session: isAdmin(authUser) ? session : blind(session) };
         })
         .get(
           "/sessions/:id",
           async ({ params, authUser }) => {
             await assertOwner(database, authUser, params.id);
-            return financeService.getSessionDetail(database, params.id);
+            const detail = await financeService.getSessionDetail(
+              database,
+              params.id,
+            );
+            if (isAdmin(authUser)) return detail;
+            // The seller keeps her own movements and how many sales she made.
+            return {
+              session: blind(detail.session),
+              transactions: detail.transactions,
+              sales: { count: detail.sales.count },
+            };
           },
           { params: idParams },
         )
@@ -95,7 +134,7 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
               },
               ip: defaultClientIp(request, server),
             });
-            return closed;
+            return isAdmin(authUser) ? closed : blind(closed);
           },
           {
             params: idParams,
@@ -148,7 +187,9 @@ export function createFinanceRoutes(guard: AuthGuard, database: DB = db) {
               data: { difference: result.difference },
               ip: defaultClientIp(request, server),
             });
-            return result;
+            return isAdmin(authUser)
+              ? result
+              : { success: true, reconciliationId: result.reconciliationId };
           },
           {
             body: t.Object({

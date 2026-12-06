@@ -6,6 +6,7 @@ import { AppError, badRequest } from "../../core/errors";
 import { detectImage, MAX_IMAGE_BYTES } from "../../core/image";
 import { buildObjectKey, storage, type Storage } from "../../core/storage";
 import { db, type DB } from "../../db/connection";
+import { catalogService, type CatalogKind } from "./catalog.service";
 import { inventoryService } from "./inventory.service";
 
 const text = (maxLength: number) => t.String({ maxLength });
@@ -27,7 +28,7 @@ const variantBody = t.Object({
 const productFields = {
   description: nullableText(1000),
   originId: t.Optional(t.Union([t.Integer({ minimum: 1 }), t.Null()])),
-  category: nullableText(80),
+  categoryId: t.Optional(t.Union([t.Integer({ minimum: 1 }), t.Null()])),
   // A key returned by /upload-image, or the data: URL older products kept.
   imageUrl: t.Optional(
     t.Union([
@@ -55,6 +56,96 @@ const reportStatus = t.Union([
   t.Literal("rejected"),
 ]);
 
+const catalogQuery = t.Object({ all: t.Optional(t.String()) });
+const catalogName = t.String({ minLength: 1, maxLength: 60 });
+
+// Anyone signed in reads the list; creating, renaming, archiving and merging
+// is for admins only.
+function catalogRoutes(kind: CatalogKind, guard: AuthGuard, database: DB) {
+  const entity = kind === "categories" ? "category" : "origin";
+  return new Elysia({ prefix: `/${kind}` })
+    .use(guard)
+    .get(
+      "/",
+      ({ query }) => catalogService.list(database, kind, query.all === "true"),
+      { requireAuth: true, query: catalogQuery },
+    )
+    .guard({ requireAdmin: true }, (app) =>
+      app
+        .post(
+          "/",
+          async ({ body, authUser, request, server }) => {
+            const created = await catalogService.create(
+              database,
+              kind,
+              body.name,
+            );
+            await audit(database, {
+              actorId: Number(authUser.id),
+              action: `${entity}.create`,
+              entity,
+              entityId: created.id,
+              data: { name: created.name },
+              ip: defaultClientIp(request, server),
+            });
+            return created;
+          },
+          { body: t.Object({ name: catalogName }) },
+        )
+        .patch(
+          "/:id",
+          async ({ params, body, authUser, request, server }) => {
+            const updated = await catalogService.update(
+              database,
+              kind,
+              params.id,
+              body,
+            );
+            await audit(database, {
+              actorId: Number(authUser.id),
+              action: `${entity}.update`,
+              entity,
+              entityId: params.id,
+              data: body,
+              ip: defaultClientIp(request, server),
+            });
+            return updated;
+          },
+          {
+            params: idParams,
+            body: t.Object({
+              name: t.Optional(catalogName),
+              active: t.Optional(t.Boolean()),
+            }),
+          },
+        )
+        .post(
+          "/:id/merge",
+          async ({ params, body, authUser, request, server }) => {
+            const result = await catalogService.merge(
+              database,
+              kind,
+              params.id,
+              body.targetId,
+            );
+            await audit(database, {
+              actorId: Number(authUser.id),
+              action: `${entity}.merge`,
+              entity,
+              entityId: params.id,
+              data: { ...result, targetId: body.targetId },
+              ip: defaultClientIp(request, server),
+            });
+            return result;
+          },
+          {
+            params: idParams,
+            body: t.Object({ targetId: t.Integer({ minimum: 1 }) }),
+          },
+        ),
+    );
+}
+
 async function uploadImage(objectStorage: Storage, file: unknown) {
   if (!(file instanceof Blob)) throw badRequest("Archivo no encontrado");
   // Checked before reading the body into memory.
@@ -80,7 +171,6 @@ export function createInventoryRoutes(
       .guard({ requireAuth: true }, (app) =>
         app
           .get("/", () => inventoryService.getInventory(database))
-          .get("/origins", () => inventoryService.getOrigins(database))
           .get(
             "/reports",
             ({ query, authUser }) =>
@@ -123,6 +213,10 @@ export function createInventoryRoutes(
             },
           ),
       )
+      // Each catalogue keeps all its methods in one instance; splitting the
+      // same path across instances makes Elysia's router answer 404.
+      .use(catalogRoutes("categories", guard, database))
+      .use(catalogRoutes("origins", guard, database))
       // Changing the catalogue or the stock is for admins only.
       .guard({ requireAdmin: true }, (app) =>
         app
